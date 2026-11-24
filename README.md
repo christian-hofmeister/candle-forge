@@ -40,7 +40,7 @@ password management for rotations. Compose reads `.env`, but does not export it 
 PowerShell configuration (use the password configured in `.env`):
 
 ```powershell
-$env:Database__ConnectionString = 'Host=127.0.0.1;Port=5434;Database=candleforge;Username=candleforge;Password=your-local-password'
+$env:Database__ConnectionString = 'Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge;Username=candleforge;Password=your-local-password'
 $env:FLYWAY_URL = 'jdbc:postgresql://127.0.0.1:5434/candleforge'
 $env:FLYWAY_USER = 'candleforge'
 $env:FLYWAY_PASSWORD = 'your-local-password'
@@ -50,7 +50,7 @@ On Linux, configure the same database for Flyway using environment variables:
 
 ```bash
 export POSTGRES_PASSWORD='the-password-configured-in-your-env-file'
-export Database__ConnectionString="Host=127.0.0.1;Port=5434;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
+export Database__ConnectionString="Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
 export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD="$POSTGRES_PASSWORD"
@@ -60,10 +60,16 @@ Flyway uses a JDBC URL plus separate credentials; the application uses an Npgsql
 string. Both must point to the same database and schema. Credentials belong in local
 environment variables or Jenkins credentials, never in committed configuration.
 
+The loopback Docker connection examples disable GSS session encryption because this setup
+uses password authentication without Kerberos. Npgsql 10 otherwise attempts GSS negotiation
+by default, which can fail with Windows credentials against the Linux container. This setting
+does not disable TLS; configure TLS separately if the database is accessed over a network.
+
 Then, from the repository root:
 
 ```bash
 dotnet build CandleForge.slnx
+dotnet run --project src/CandleForge -- check-db
 flyway info
 flyway migrate
 flyway validate
@@ -78,6 +84,13 @@ schema changes. The application no longer accepts the `migrate` command or chang
 
 `--help` works without a database. Application exit codes: 0 success,
 1 failure, 130 cancellation. Ctrl+C cancels supported HTTP/database operations.
+
+Use `check-db` to test the application's configured connection without calling Coinbase or
+writing market data. Failures report exception types, PostgreSQL SQLSTATE and socket error
+codes without printing exception messages, passwords or connection strings. Shell environment
+changes apply only to that shell and child processes; an IDE or another terminal may use
+different connection settings. Passwords containing semicolons must be quoted correctly in
+Npgsql connection strings; use a connection-string builder when constructing them dynamically.
 
 ## Import contract
 
@@ -131,7 +144,7 @@ intervals, ordering, duplicates, unfinished candles, replay after failure, decim
 and HTTP request mapping. The PostgreSQL integration test is skipped unless configured:
 
 ```bash
-export CANDLE_FORGE_TEST_DATABASE='Host=127.0.0.1;Port=5434;Database=candleforge_test;Username=candleforge;Password=your-local-password'
+export CANDLE_FORGE_TEST_DATABASE='Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge_test;Username=candleforge;Password=your-local-password'
 export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge_test'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD='your-local-password'
