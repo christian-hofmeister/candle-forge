@@ -7,7 +7,7 @@ an admin web interface are future work.
 ## Stack and structure
 
 - .NET 11 (stable), pinned by `global.json`; install the .NET 11 SDK to develop.
-- PostgreSQL; PostgreSQL 19 is the current stable release as of November 2026.
+- PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
 - Npgsql for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
 - No Azure services or Coinbase credentials are required.
@@ -19,25 +19,29 @@ invoke the application use case.
 
 ## Setup and first import
 
-Install the .NET 11 SDK, PostgreSQL and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
+Install the .NET 11 SDK, Docker Engine with Compose (Docker Desktop on Windows), and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
 (Community commands are sufficient). Add Flyway to `PATH` on Windows/Linux and in Jenkins.
-Create a dedicated database and role with permission
-to create tables in its application schema. Keep credentials outside source control.
-If Docker is already available, a local development database can also be started with:
+Copy `.env.example` to `.env` and replace its password with a long random value.
+The `.env` file is ignored by Git. On Linux, restrict it with `chmod 600 .env`.
+From the repository root:
 
 ```bash
-export POSTGRES_PASSWORD='choose-a-local-development-password'
-docker run --name candle-forge-postgres -d \
-  -e POSTGRES_PASSWORD -e POSTGRES_USER=candleforge -e POSTGRES_DB=candleforge \
-  -p 127.0.0.1:5432:5432 -v candle-forge-postgres:/var/lib/postgresql postgres:19
-export Database__ConnectionString="Host=localhost;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
+docker compose up -d --wait postgres
+docker compose ps
+docker compose exec postgres psql -U candleforge -d candleforge -c 'SELECT version();'
 ```
 
-PowerShell configuration for an existing database:
+Compose initializes `candleforge` as the database and bootstrap administrator on the first
+start of an empty volume. Use that account for initial setup and Flyway; provision a separate
+application login with only required data privileges before deploying the importer on the VPS.
+Changing `.env` later does not change an existing database user's password; use PostgreSQL's
+password management for rotations. Compose reads `.env`, but does not export it to your shell.
+
+PowerShell configuration (use the password configured in `.env`):
 
 ```powershell
-$env:Database__ConnectionString = 'Host=localhost;Database=candleforge;Username=candleforge;Password=your-local-password'
-$env:FLYWAY_URL = 'jdbc:postgresql://localhost:5432/candleforge'
+$env:Database__ConnectionString = 'Host=127.0.0.1;Port=5434;Database=candleforge;Username=candleforge;Password=your-local-password'
+$env:FLYWAY_URL = 'jdbc:postgresql://127.0.0.1:5434/candleforge'
 $env:FLYWAY_USER = 'candleforge'
 $env:FLYWAY_PASSWORD = 'your-local-password'
 ```
@@ -45,7 +49,9 @@ $env:FLYWAY_PASSWORD = 'your-local-password'
 On Linux, configure the same database for Flyway using environment variables:
 
 ```bash
-export FLYWAY_URL='jdbc:postgresql://localhost:5432/candleforge'
+export POSTGRES_PASSWORD='the-password-configured-in-your-env-file'
+export Database__ConnectionString="Host=127.0.0.1;Port=5434;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
+export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD="$POSTGRES_PASSWORD"
 ```
@@ -125,8 +131,8 @@ intervals, ordering, duplicates, unfinished candles, replay after failure, decim
 and HTTP request mapping. The PostgreSQL integration test is skipped unless configured:
 
 ```bash
-export CANDLE_FORGE_TEST_DATABASE='Host=localhost;Database=candleforge_test;Username=candleforge;Password=your-local-password'
-export FLYWAY_URL='jdbc:postgresql://localhost:5432/candleforge_test'
+export CANDLE_FORGE_TEST_DATABASE='Host=127.0.0.1;Port=5434;Database=candleforge_test;Username=candleforge;Password=your-local-password'
+export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge_test'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD='your-local-password'
 dotnet test CandleForge.slnx
@@ -137,6 +143,12 @@ and invokes the real Flyway CLI twice to check migration replay and schema histo
 checks candle uniqueness and rollback when a page audit insert fails. Flyway must be on
 `PATH`; both connection settings must address the same test database. The test overrides
 Flyway's default schema to its isolated schema. Without both database settings it is skipped.
+
+Create the test database once with:
+
+```bash
+docker compose exec postgres createdb -U candleforge candleforge_test
+```
 
 ## Transition from the original migration runner
 
@@ -158,9 +170,23 @@ Future migrations start at V2 for both fresh and baselined databases.
 
 ## VPS deployment and storage
 
-The intended host is the existing Ubuntu x64 VPS, with no Azure dependency. Start with
-one PostgreSQL instance and an on-demand console importer. A native deployment with
-`systemd` timers can avoid an additional container runtime on the VPS.
+The intended host is the existing Ubuntu x64 VPS, with no Azure dependency. The decision
+is to run Candle Forge's PostgreSQL 19 in Docker, independently of the native PostgreSQL 18
+mail cluster. Port `127.0.0.1:5434` avoids its port 5432 and the old 16 cluster's port 5433.
+Confirm 5434 is free before starting. Native mail clusters and their APT sources need no
+changes. The importer can run natively, on demand or later through a `systemd` timer.
+
+Keep `compose.yaml` and the protected `.env` in a stable directory on the VPS, separate
+from versioned application release directories. Use the same Compose project name across
+releases so the `candle-forge_postgres-data` volume is reused. PostgreSQL data is stored in
+that volume at `/var/lib/postgresql`; it survives container recreation and `docker compose down`.
+Do not use `down --volumes` for a database whose data must be retained.
+
+For updates, deliberately update the image tag, pull and recreate the container. Minor
+updates require a brief restart; major updates need a planned database migration, not just
+an image tag change. A volume is not a backup: schedule PostgreSQL-aware backups such as
+`pg_dump -Fc`, copy them off the VPS and verify restores. Container logs are rotated by
+Compose; database, WAL and backup storage still need monitoring.
 
 Publish on a development machine or CI runner, then copy the output to a versioned release
 directory on the VPS:
