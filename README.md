@@ -36,6 +36,17 @@ the run. See [simulation rules, schema, queries and indexes](docs/simulations.md
 interpreting results or changing assumptions. Existing data is not migrated automatically
 by the application; run Flyway before using this command.
 
+Read an existing completed simulation without running it again:
+
+```powershell
+dotnet run --project src/CandleForge -- report 63d1061c-5fbf-4caa-8879-8077611b62de
+```
+
+Replace the UUID with your run ID. The report lists closed trades, decision reasons,
+holding periods, entry/exit fees and net profit, followed by remaining open positions,
+win rate, portfolio drawdown and a buy-and-hold comparison. No new migration is required
+for reporting; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+
 ## Setup and first import
 
 Install the .NET 11 SDK, Docker Engine with Compose (Docker Desktop on Windows), and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
