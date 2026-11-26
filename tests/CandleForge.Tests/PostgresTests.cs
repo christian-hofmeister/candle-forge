@@ -139,6 +139,12 @@ public sealed class PostgresTests
             await using (var constraint = dataSource.CreateCommand("ALTER TABLE simulation_results DROP CONSTRAINT reject_results"))
                 await constraint.ExecuteNonQueryAsync();
             await store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default);
+            var tradeReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(snapshot.RunId, default);
+            Assert.Equal(50m, Assert.Single(tradeReport.Trades.ClosedTrades).NetProfit);
+            Assert.Equal(1150m, tradeReport.BuyAndHoldEquity);
+            Assert.Equal(start.AddHours(2), tradeReport.Run.BenchmarkEntryTime);
+            Assert.Equal("CloseAbovePreviousHigh", tradeReport.Trades.ClosedTrades[0].EntryReason);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgresTradeReportReader(dataSource).ReadAsync(Guid.NewGuid(), default));
             await using (var completed = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs r JOIN simulation_results s ON s.run_id = r.id WHERE r.status = 'Completed' AND s.final_equity = 1050 AND s.fill_count = 2"))
                 Assert.Equal(1L, await completed.ExecuteScalarAsync());
             await using (var decisions = dataSource.CreateCommand("SELECT count(*) FROM simulation_decisions"))
@@ -147,6 +153,7 @@ public sealed class PostgresTests
                 Assert.Equal(2L, await fills.ExecuteScalarAsync());
             await Assert.ThrowsAsync<InvalidOperationException>(() => store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default));
             var second = await store.StartAsync(request, start.AddYears(1), default);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgresTradeReportReader(dataSource).ReadAsync(second.RunId, default));
             await using (var configurations = dataSource.CreateCommand("SELECT count(*) FROM strategy_configurations"))
                 Assert.Equal(1L, await configurations.ExecuteScalarAsync());
             await store.FailAsync(second.RunId, "Cancelled", "OperationCanceledException", start.AddYears(1), default);
