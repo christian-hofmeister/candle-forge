@@ -21,6 +21,8 @@ invoke the application use case.
 
 Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
 Mean-reversion variants: [5% and 4% thresholds, H1 and Q3 results](docs/experiments/2025-mean-reversion.md).
+ETH threshold experiments: [reported results for 6%, 5%, 4% and 3%](docs/experiments/eth-mean-reversion.md).
+BTC interval comparison: [hourly versus 15-minute candles with a 24-hour lookback](docs/experiments/2025-btc-intervals.md).
 
 Apply Flyway V3, then run a simulation with a separate allocation of capital:
 
