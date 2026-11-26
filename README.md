@@ -113,7 +113,7 @@ stop the import so the operator can retry later. No account, key or trading perm
 - Missing intervals are counted in logs and `import_pages`. They are not replaced by
   zero-price candles. Valid zero-volume candles are retained. Provider history does not
   guarantee complete coverage; later simulations must account for missing data.
-- Candle identity is `(provider, instrument, interval_seconds, open_time)`, enforced by
+- Candle identity is `(provider_id, instrument, interval_seconds, open_time)`, enforced by
   the primary key. Reimports upsert values to pick up provider corrections.
 - Each page's candles and audit record commit in one transaction. On interruption, rerun
   the **same command**. It safely replays the range, including gaps, instead of skipping
@@ -123,11 +123,16 @@ stop the import so the operator can retry later. No account, key or trading perm
 Inspect imported data and actual storage:
 
 ```sql
-SELECT provider, instrument, interval_seconds, count(*), min(open_time), max(open_time)
-FROM candles GROUP BY provider, instrument, interval_seconds;
+SELECT p.code AS provider, c.instrument, c.interval_seconds, count(*), min(c.open_time), max(c.open_time)
+FROM candles AS c JOIN providers AS p ON p.id = c.provider_id
+GROUP BY p.code, c.instrument, c.interval_seconds;
 
 SELECT run_id, start_time, end_time, candle_count, missing_intervals
 FROM import_pages ORDER BY imported_at DESC LIMIT 20;
+
+SELECT r.id, p.code AS provider, r.instrument, r.interval_seconds, r.requested_start, r.requested_end
+FROM import_runs AS r JOIN providers AS p ON p.id = r.provider_id
+ORDER BY r.created_at DESC LIMIT 20;
 
 SELECT pg_size_pretty(pg_database_size(current_database()));
 SELECT pg_size_pretty(pg_total_relation_size('candles'));
@@ -151,9 +156,10 @@ export FLYWAY_PASSWORD='your-local-password'
 dotnet test CandleForge.slnx
 ```
 
-Use a dedicated disposable test database. The test creates and drops an isolated schema
-and invokes the real Flyway CLI twice to check migration replay and schema history, then
-checks candle uniqueness and rollback when a page audit insert fails. Flyway must be on
+Use a dedicated disposable test database. The tests create and drop isolated schemas
+and invoke the real Flyway CLI to check fresh installation, migration replay and V1-to-V2
+data preservation, then check candle uniqueness, immutable run metadata, foreign keys and
+transaction rollback of providers, runs, candles and pages when an audit insert fails. Flyway must be on
 `PATH`; both connection settings must address the same test database. The test overrides
 Flyway's default schema to its isolated schema. Without both database settings it is skipped.
 
@@ -180,6 +186,63 @@ Do not baseline an empty or mismatched schema: baselining marks V1 as already pr
 without checking its contents. Keep the legacy `schema_migrations` table as an unused
 historical record; Flyway does not read it. No candle or import audit data needs deletion.
 Future migrations start at V2 for both fresh and baselined databases.
+
+## Normalized schema (V2)
+
+`V2__Introduce_providers_and_import_runs.sql` separates provider identity and run metadata
+from individual candles and page audit records. V1 remains unchanged. The tables follow 3NF:
+provider codes depend on provider identity, run configuration depends on run identity, and
+page attributes depend on `(run_id, start_time)`. Instrument strings remain provider-specific
+identifiers; no instrument catalog is required by the current import use case.
+
+```mermaid
+erDiagram
+    providers ||--o{ candles : provides
+    providers ||--o{ import_runs : supplies
+    import_runs ||--o{ import_pages : contains
+    providers {
+        integer id PK
+        text code UK
+    }
+    candles {
+        integer provider_id PK,FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz open_time PK
+        numeric open
+        numeric high
+        numeric low
+        numeric close
+        numeric volume
+    }
+    import_runs {
+        uuid id PK
+        integer provider_id FK
+        text instrument
+        integer interval_seconds
+        timestamptz requested_start
+        timestamptz requested_end
+        timestamptz created_at
+    }
+    import_pages {
+        uuid run_id PK,FK
+        timestamptz start_time PK
+        timestamptz end_time
+        integer candle_count
+        integer missing_intervals
+        timestamptz imported_at
+    }
+```
+
+Before applying V2 to an existing database, stop imports and take a backup. Run `flyway migrate`
+and `flyway validate`, then deploy the matching application version. V1 code cannot write V2.
+Flyway runs V2 transactionally on PostgreSQL. Existing prices, timestamps, volumes, page
+audit records and run IDs are retained. Providers are collected from both legacy tables.
+Runs with conflicting legacy market metadata cause the migration to fail rather than lose data.
+Legacy requested time ranges remain NULL because saved pages cannot establish the original
+request boundaries. New runs store both boundaries. A run is first persisted with its first
+committed page; a failure before that page leaves no run record. Reusing a run ID with different
+configuration is rejected. A new execution still gets a new run ID and safely replays candles.
 
 ## VPS deployment and storage
 
