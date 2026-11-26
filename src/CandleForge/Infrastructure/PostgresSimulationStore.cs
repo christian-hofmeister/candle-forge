@@ -11,24 +11,31 @@ namespace CandleForge.Infrastructure;
 
 public sealed class PostgresSimulationStore(NpgsqlDataSource dataSource) : ISimulationStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
 
     public async Task<SimulationSnapshot> StartAsync(SimulationRequest request, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var strategy = new BreakoutStrategy(request.Parameters, request.FeeRate, request.SlippageRate);
         await ExecuteAsync(connection, transaction, """
             INSERT INTO strategy_versions(code, version, description)
-            VALUES ('breakout','1','Close above previous lookback high; exit after holding bars; long-only')
+            VALUES ($1,$2,$3)
             ON CONFLICT (code, version) DO NOTHING
-            """, cancellationToken);
+            """, cancellationToken, strategy.Code, strategy.Version, strategy.Version == "1"
+                ? "Close above previous lookback high; exit after holding bars; long-only"
+                : "Breakout with net close-time profit/loss targets and maximum holding bars; next-open execution");
         var parameters = JsonSerializer.Serialize(request.Parameters, JsonOptions);
         var configurationId = (Guid)(await ScalarAsync(connection, transaction, """
             INSERT INTO strategy_configurations(id, strategy_version_id, parameters)
-            VALUES ($1, (SELECT id FROM strategy_versions WHERE code = 'breakout' AND version = '1'), $2)
+            VALUES ($1, (SELECT id FROM strategy_versions WHERE code = $3 AND version = $4), $2)
             ON CONFLICT (strategy_version_id, parameters) DO UPDATE SET parameters = EXCLUDED.parameters
             RETURNING id
-            """, cancellationToken, Guid.NewGuid(), Json(parameters)))!;
+            """, cancellationToken, Guid.NewGuid(), Json(parameters), strategy.Code, strategy.Version))!;
         var runId = Guid.NewGuid();
         var market = request.Market;
         var providerId = await ScalarAsync(connection, transaction, "SELECT id FROM providers WHERE code = $1", cancellationToken, ImportRequest.Provider)

@@ -7,6 +7,6 @@
   "lookbackBars": 24,
   "holdingBars": 24,
   "allocationPercent": 20,
-  "feeRate": 0.006,
+  "feeRate": 0.001,
   "slippageRate": 0.001
 }

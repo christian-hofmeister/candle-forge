@@ -144,6 +144,8 @@ public sealed class PostgresTests
             Assert.Equal(1150m, tradeReport.BuyAndHoldEquity);
             Assert.Equal(start.AddHours(2), tradeReport.Run.BenchmarkEntryTime);
             Assert.Equal("CloseAbovePreviousHigh", tradeReport.Trades.ClosedTrades[0].EntryReason);
+            Assert.Equal(50m, tradeReport.Trades.ClosedTrades[0].Excursion!.FavorableAmount);
+            Assert.Equal(0m, tradeReport.Trades.ClosedTrades[0].Excursion!.AdverseAmount);
             await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgresTradeReportReader(dataSource).ReadAsync(Guid.NewGuid(), default));
             await using (var completed = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs r JOIN simulation_results s ON s.run_id = r.id WHERE r.status = 'Completed' AND s.final_equity = 1050 AND s.fill_count = 2"))
                 Assert.Equal(1L, await completed.ExecuteScalarAsync());
@@ -159,6 +161,16 @@ public sealed class PostgresTests
             await store.FailAsync(second.RunId, "Cancelled", "OperationCanceledException", start.AddYears(1), default);
             await using var cancelled = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs WHERE status = 'Cancelled' AND finished_at IS NOT NULL");
             Assert.Equal(1L, await cancelled.ExecuteScalarAsync());
+            var targetRequest = request with { Parameters = new(1, 24, 50, 2, 2) };
+            var targetSnapshot = await store.StartAsync(targetRequest, start.AddYears(1), default);
+            var targetResult = new SimulationEngine().Run(targetSnapshot.Candles, 3600, 1000, 0, 0,
+                new BreakoutStrategy(targetRequest.Parameters), default);
+            await store.CompleteAsync(targetSnapshot.RunId, targetResult, start.AddYears(1), default);
+            var targetReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(targetSnapshot.RunId, default);
+            Assert.Equal("2", targetReport.Run.StrategyVersion);
+            Assert.Equal("TakeProfitReached", Assert.Single(targetReport.Trades.ClosedTrades).ExitReason);
+            await using var targets = dataSource.CreateCommand("SELECT count(*) FROM strategy_configurations c JOIN strategy_versions v ON v.id = c.strategy_version_id WHERE v.version = '2' AND c.parameters->>'take_profit_percent' = '2'");
+            Assert.Equal(1L, await targets.ExecuteScalarAsync());
         }
         finally
         {

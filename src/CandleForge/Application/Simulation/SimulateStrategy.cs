@@ -21,7 +21,7 @@ public sealed class SimulateStrategy(ISimulationStore store, TimeProvider timePr
                 snapshot.Candles[^1].OpenTime.AddSeconds(request.Market.IntervalSeconds) != request.Market.End)
                 throw new InvalidDataException("Requested simulation range is incomplete or too short for the lookback.");
             var result = new SimulationEngine().Run(snapshot.Candles, request.Market.IntervalSeconds, request.InitialCapital,
-                request.FeeRate, request.SlippageRate, new BreakoutStrategy(request.Parameters), cancellationToken);
+                request.FeeRate, request.SlippageRate, new BreakoutStrategy(request.Parameters, request.FeeRate, request.SlippageRate), cancellationToken);
             await store.CompleteAsync(snapshot.RunId, result, timeProvider.GetUtcNow(), cancellationToken);
             logger.LogInformation("Simulation {RunId} completed: equity {Equity}, return {ReturnPercent}%, fees {Fees}, fills {Fills}",
                 snapshot.RunId, result.FinalEquity, result.ReturnPercent, result.TotalFees, result.Fills.Count);

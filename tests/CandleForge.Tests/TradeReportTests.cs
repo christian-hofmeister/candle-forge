@@ -104,7 +104,11 @@ public sealed class TradeReportTests
     }
 
     private static TradeReportData Data() => new(Guid.NewGuid(), "BTC-EUR", "coinbase-advanced", "breakout", "1",
-        Start, Start.AddDays(1), 1000, 1000, 0, 0, 0, 0, 0, 10, Start, 10, []);
+        Start, Start.AddDays(1), 1000, 1000, 0, 0, 0, 0, 0, 10, Start, 10, [])
+        {
+            IntervalSeconds = 3600,
+            Candles = Enumerable.Range(0, 24).Select(hour => new Candle(Start.AddHours(hour), 10, 12, 9, 11, 1)).ToArray()
+        };
 
     private sealed class Reader(TradeReportData data) : ITradeReportReader
     {

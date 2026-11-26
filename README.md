@@ -44,8 +44,21 @@ dotnet run --project src/CandleForge -- report 63d1061c-5fbf-4caa-8879-8077611b6
 
 Replace the UUID with your run ID. The report lists closed trades, decision reasons,
 holding periods, entry/exit fees and net profit, followed by remaining open positions,
-win rate, portfolio drawdown and a buy-and-hold comparison. No new migration is required
-for reporting; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+win rate, portfolio drawdown and a buy-and-hold comparison.
+The report also includes gross MFE/MAE per closed trade and open lot from its saved candle
+snapshot, with exit-candle boundary handling documented in the simulation guide.
+No new migration is required; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+
+To test profit/loss exits at candle close instead of only a fixed holding period:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.exit-rules.example.json
+```
+
+The example selects breakout v2 with 2% estimated net take profit, 2% estimated net stop
+loss, and a 24-candle maximum holding period. Execution still occurs at the next open,
+so targets are not guaranteed fill prices. Existing files without target parameters keep
+breakout v1 behavior. See [exit-rule definitions](docs/simulations.md#close-time-exit-rules-breakout-v2).
 
 ## Setup and first import
 

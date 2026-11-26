@@ -8,6 +8,19 @@ public sealed class BuildTradeReport(ITradeReportReader reader)
     {
         var data = await reader.ReadAsync(runId, cancellationToken);
         var report = new TradeReportCalculator().Calculate(data.Fills, data.FinalClose);
+        if (report.ClosedTrades.Count > 0 || report.OpenTrades.Count > 0)
+        {
+            var excursions = new TradeExcursionCalculator(data.Candles, data.IntervalSeconds);
+            report = new(
+                report.ClosedTrades.Select(trade => trade with
+                {
+                    Excursion = excursions.Calculate(trade.EntryTime, trade.ExitTime, trade.EntryPrice, trade.Quantity, trade.ExitPrice)
+                }).ToArray(),
+                report.OpenTrades.Select(trade => trade with
+                {
+                    Excursion = excursions.Calculate(trade.EntryTime, data.End, trade.EntryPrice, trade.Quantity)
+                }).ToArray());
+        }
         if (Math.Abs(report.TotalFees - data.TotalFees) > 0.00000001m ||
             Math.Abs(report.RealizedProfit + report.UnrealizedProfit - (data.FinalEquity - data.InitialCapital)) > 0.00000001m ||
             Math.Abs(report.OpenTrades.Sum(trade => trade.Quantity) - data.FinalQuantity) > 0.000000000001m)

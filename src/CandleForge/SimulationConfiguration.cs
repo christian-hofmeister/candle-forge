@@ -15,6 +15,8 @@ public sealed record SimulationConfiguration
     public int LookbackBars { get; init; } = 24;
     public int HoldingBars { get; init; } = 24;
     public decimal AllocationPercent { get; init; } = 20m;
+    public decimal? TakeProfitPercent { get; init; }
+    public decimal? StopLossPercent { get; init; }
     public decimal FeeRate { get; init; } = 0.006m;
     public decimal SlippageRate { get; init; } = 0.001m;
 
@@ -27,7 +29,8 @@ public sealed record SimulationConfiguration
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
         }) ?? throw new ArgumentException("Simulation configuration must be a JSON object.");
         var request = new SimulationRequest(new(configuration.Instrument, configuration.IntervalSeconds, configuration.Start, configuration.End),
-            configuration.InitialCapital, new BreakoutParameters(configuration.LookbackBars, configuration.HoldingBars, configuration.AllocationPercent),
+            configuration.InitialCapital, new BreakoutParameters(configuration.LookbackBars, configuration.HoldingBars,
+                configuration.AllocationPercent, configuration.TakeProfitPercent, configuration.StopLossPercent),
             configuration.FeeRate, configuration.SlippageRate);
         request.Validate();
         return request;

@@ -18,7 +18,7 @@ JSON property names are case-insensitive; unknown properties, missing required f
 invalid parameters fail validation. Each invocation creates a separate portfolio and run ID.
 Capital is denominated in the instrument's quote currency (EUR for BTC-EUR).
 
-The initial implementation supports `breakout`, version `1`. Changing parameters produces
+The implementation supports `breakout`, versions `1` and `2`. Changing parameters produces
 a separate configuration, while identical parameters reuse the same configuration record.
 Change the strategy version when its behavior changes, and change the engine version when
 execution semantics change. `ITradingStrategy` is the domain boundary for future strategies;
@@ -50,6 +50,45 @@ additional strategies need their own validated parameters and explicit registry/
 - Every expected candle in `[start, end)` must exist. Gaps, missing boundaries or insufficient
   warm-up fail the run; no filling or silent skipping occurs. The range must end in the past.
   For the known ten-hour gaps, use complete subranges until a gap policy is explicitly added.
+
+## Close-time exit rules (breakout v2)
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.exit-rules.example.json
+```
+
+The new example adds `takeProfitPercent: 2` and `stopLossPercent: 2`, retaining
+`holdingBars: 24` as a maximum holding period. These are experiment defaults, not optimized
+or recommended trading parameters. Fees and slippage are both 0.1% in this example.
+The market data is still from Coinbase; the fee setting is a hypothetical cost scenario.
+
+For an open long position, at each completed candle:
+
+1. Estimate full-sale proceeds as `quantity * close * (1 - slippageRate) * (1 - feeRate)`.
+2. Compare these proceeds with actual entry cost, including the buy fee and entry slippage.
+3. Request a full exit if estimated net return is at/below the negative stop-loss threshold
+   (`StopLossReached`) or at/above the take-profit threshold (`TakeProfitReached`).
+4. Otherwise exit once `holdingBars` is reached (`MaximumHoldingPeriodReached`).
+
+Stop loss takes precedence, then take profit, then the time limit. Targets are positive
+percentages (`2` means 2%, not 0.02). Stop loss must be below 100%. Either target may be
+omitted/null to disable it. If both are absent, the strategy remains version 1 with its
+original fixed holding-period rule and `HoldingPeriodReached` reason. Existing JSON files
+and stored configurations/runs are not rewritten. Omitted target fields are not added to
+serialized v1 parameters, preserving existing configuration identities.
+
+Targets are not resting limit/stop orders and do not guarantee profit or cap loss. High/low
+crossings inside a candle do not trigger them. The engine executes only at the next open;
+a gap may turn a profit signal into a realized loss or exceed a loss limit. A signal at the
+last close is cancelled as before. This avoids assuming an unknown intrabar high/low order.
+
+Decision `threshold` records the close-price boundary corresponding to the triggered net
+target. Entry cost is maintained by the engine from actual fills; proposed strategy budgets
+cannot change it. Partial exits release proportional cost basis. A new entry starts a new
+cost basis. Engine version 2 identifies this additional position-state tracking; execution
+timing, fee model and the behavior of v1 strategies are unchanged. Reports accept both
+strategy versions and display the recorded exit reason. No schema migration is required:
+existing JSONB configurations and strategy-version tables store the new parameters/version.
 
 ## Audit and reproducibility
 
@@ -88,7 +127,7 @@ large minute-level parameter sweeps. Snapshot deduplication/streaming can follow
 dotnet run --project src/CandleForge -- report RUN_ID
 ```
 
-The read-only report works with completed breakout v1 runs already stored under schema V3.
+The read-only report works with completed breakout v1/v2 runs stored under schema V3.
 It rejects missing/incomplete runs. It never reruns the strategy or reads mutable imported
 candles. Prices, fees and reasons come from recorded fills/decisions; the final mark and
 benchmark entry come from that run's candle snapshot.
@@ -115,7 +154,33 @@ N/A. Holding time uses fill timestamps, not decision timestamps. Times are shown
 No migration, derived report table or additional index is needed: existing run/time indexes
 serve the report's ordered reads, and primary keys serve the decision joins. Reporting is
 calculated on demand, preserving the recorded simulation outcome. It does not classify
-decisions as inherently good/bad or calculate intratrade excursions/statistical significance.
+decisions as inherently good/bad or calculate statistical significance.
+
+### Maximum favorable/adverse excursions
+
+Each closed FIFO match and remaining open lot includes MFE and MAE, in quote-currency
+amounts and percent relative to its actual executed entry price. For long positions:
+
+- MFE = `max(0, highest observed price - entry price) * matched quantity`.
+- MAE = `min(0, lowest observed price - entry price) * matched quantity` (negative or zero).
+- Percent values use entry price as denominator; amounts scale with the matched quantity.
+
+These are gross marked-price opportunities/risks before fees and hypothetical exit costs,
+not guaranteed executable profits. Recorded entry slippage is already reflected in the entry
+price. The actual exit fill is included, so a gap/slippage at exit is not lost. Fees and net
+realized/unrealized P&L remain separate and unchanged.
+
+Prices come exclusively from `simulation_candles`. The entry candle is included because
+entry occurs at its open. The exit candle's high/low is excluded because sale occurs at its
+open; only the actual exit fill price is included. Open lots observe all completed candles
+through the run's exclusive end. Missing snapshot candles or unaligned holding boundaries
+fail the report instead of underestimating excursions. Partial exits use their own matched
+quantity and observation end; remaining lots continue to the final mark.
+
+OHLC candles do not reveal when or in which order highs and lows occurred within a candle.
+Excursions therefore cannot establish whether a stop or target would have executed first.
+This is retrospective analysis only and does not feed future information into the strategy.
+No migration or rerun is required; existing V3 runs can be reported again.
 
 ## Queries and indexes
 
