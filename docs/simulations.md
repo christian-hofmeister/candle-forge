@@ -82,6 +82,41 @@ The first engine loads a run's candles and output in memory, and retains one sna
 run. This suits current hourly datasets. Monitor database growth and benchmark before
 large minute-level parameter sweeps. Snapshot deduplication/streaming can follow measured need.
 
+## Trade report
+
+```powershell
+dotnet run --project src/CandleForge -- report RUN_ID
+```
+
+The read-only report works with completed breakout v1 runs already stored under schema V3.
+It rejects missing/incomplete runs. It never reruns the strategy or reads mutable imported
+candles. Prices, fees and reasons come from recorded fills/decisions; the final mark and
+benchmark entry come from that run's candle snapshot.
+
+Buys and sells are matched FIFO. Engine v1 uses full-position exits, so one match normally
+means one round trip. Partial sales are supported by proportional fee allocation; a sale
+spanning multiple lots creates several matches. Win rate counts profitable closed matches
+after both fees; breakeven and losing matches are separate. With no closed matches, win
+rate and average profit are N/A. Rejected/cancelled orders are not trades.
+
+Open lots are listed separately and excluded from win rate. Their unrealized P&L is final
+marked value minus entry cost and entry fees; no hypothetical exit fee is charged. Total
+realized plus unrealized P&L is checked against final equity minus initial capital, as are
+total fees and remaining quantity. A mismatch fails the report rather than printing misleading
+numbers. Console prices/currency amounts are rounded for display; calculations retain decimals.
+
+Buy-and-hold invests all initial capital at the first open where the strategy could execute
+after warm-up (`lookbackBars + 1` zero-based candle index). It applies the same adverse
+entry slippage and entry fee and marks holdings at the same final close without a sale.
+This is a market-exposure comparison, not a risk-matched benchmark: the strategy may deploy
+only a fraction of its capital. If no executable open exists after warm-up, the benchmark is
+N/A. Holding time uses fill timestamps, not decision timestamps. Times are shown in UTC.
+
+No migration, derived report table or additional index is needed: existing run/time indexes
+serve the report's ordered reads, and primary keys serve the decision joins. Reporting is
+calculated on demand, preserving the recorded simulation outcome. It does not classify
+decisions as inherently good/bad or calculate intratrade excursions/statistical significance.
+
 ## Queries and indexes
 
 Latest completed results, including remaining holdings:

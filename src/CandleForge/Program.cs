@@ -13,6 +13,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
+    Console.WriteLine("       CandleForge report RUN_ID");
     Console.WriteLine("Apply database migrations with Flyway before importing (see README).");
     Console.WriteLine("Example: CandleForge import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z");
     Console.WriteLine("Set Database__ConnectionString in the environment. The import uses [start, end).");
@@ -23,10 +24,12 @@ try
 {
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
     var simulate = args[0] == "simulate" && args.Length == 2;
-    if (!checkDatabase && !simulate && (args[0] != "import" || args.Length != 5))
+    var report = args[0] == "report" && args.Length == 2;
+    if (!checkDatabase && !simulate && !report && (args[0] != "import" || args.Length != 5))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
-    var request = checkDatabase || simulate ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
+    var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
+    var request = checkDatabase || simulate || report ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
     var simulationRequest = simulate ? await SimulationConfiguration.LoadAsync(args[1]) : null;
     var builder = Host.CreateApplicationBuilder();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
@@ -46,6 +49,8 @@ try
     builder.Services.AddTransient<ImportCandles>();
     builder.Services.AddSingleton<ISimulationStore, PostgresSimulationStore>();
     builder.Services.AddTransient<SimulateStrategy>();
+    builder.Services.AddSingleton<ITradeReportReader, PostgresTradeReportReader>();
+    builder.Services.AddTransient<BuildTradeReport>();
     using var host = builder.Build();
     await host.StartAsync();
     var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
@@ -58,6 +63,11 @@ try
             await using var command = new NpgsqlCommand("SELECT 1", connection);
             await command.ExecuteScalarAsync(lifetime.ApplicationStopping);
             Console.WriteLine("Database connection succeeded.");
+        }
+        else if (report)
+        {
+            var tradeReport = await host.Services.GetRequiredService<BuildTradeReport>().ExecuteAsync(reportRunId, lifetime.ApplicationStopping);
+            Console.WriteLine(TradeReportFormatter.Format(tradeReport));
         }
         else if (simulate)
         {
