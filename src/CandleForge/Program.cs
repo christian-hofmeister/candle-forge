@@ -6,10 +6,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using CandleForge;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC");
+    Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("Apply database migrations with Flyway before importing (see README).");
     Console.WriteLine("Example: CandleForge import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z");
     Console.WriteLine("Set Database__ConnectionString in the environment. The import uses [start, end).");
@@ -18,10 +20,11 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 
 try
 {
-    if (args[0] != "import" || args.Length != 5)
+    var checkDatabase = args[0] == "check-db" && args.Length == 1;
+    if (!checkDatabase && (args[0] != "import" || args.Length != 5))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
-    var request = new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
+    var request = checkDatabase ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
     var builder = Host.CreateApplicationBuilder();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
@@ -43,7 +46,18 @@ try
     var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
     try
     {
-        await host.Services.GetRequiredService<ImportCandles>().ExecuteAsync(request, lifetime.ApplicationStopping);
+        if (checkDatabase)
+        {
+            await using var connection = await host.Services.GetRequiredService<NpgsqlDataSource>()
+                .OpenConnectionAsync(lifetime.ApplicationStopping);
+            await using var command = new NpgsqlCommand("SELECT 1", connection);
+            await command.ExecuteScalarAsync(lifetime.ApplicationStopping);
+            Console.WriteLine("Database connection succeeded.");
+        }
+        else
+        {
+            await host.Services.GetRequiredService<ImportCandles>().ExecuteAsync(request!, lifetime.ApplicationStopping);
+        }
     }
     finally
     {
@@ -60,6 +74,7 @@ catch (Exception exception)
 {
     // Connection errors may contain deployment details. Never print connection strings or full exceptions here.
     Console.Error.WriteLine($"Operation failed ({exception.GetType().Name}). Check arguments, configuration, database availability and Coinbase connectivity. Use --help for usage.");
+    Console.Error.WriteLine(FailureDiagnostics.Describe(exception));
     return 1;
 }
 

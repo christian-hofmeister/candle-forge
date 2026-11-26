@@ -7,7 +7,7 @@ an admin web interface are future work.
 ## Stack and structure
 
 - .NET 11 (stable), pinned by `global.json`; install the .NET 11 SDK to develop.
-- PostgreSQL; PostgreSQL 19 is the current stable release as of November 2026.
+- PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
 - Npgsql for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
 - No Azure services or Coinbase credentials are required.
@@ -19,25 +19,29 @@ invoke the application use case.
 
 ## Setup and first import
 
-Install the .NET 11 SDK, PostgreSQL and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
+Install the .NET 11 SDK, Docker Engine with Compose (Docker Desktop on Windows), and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
 (Community commands are sufficient). Add Flyway to `PATH` on Windows/Linux and in Jenkins.
-Create a dedicated database and role with permission
-to create tables in its application schema. Keep credentials outside source control.
-If Docker is already available, a local development database can also be started with:
+Copy `.env.example` to `.env` and replace its password with a long random value.
+The `.env` file is ignored by Git. On Linux, restrict it with `chmod 600 .env`.
+From the repository root:
 
 ```bash
-export POSTGRES_PASSWORD='choose-a-local-development-password'
-docker run --name candle-forge-postgres -d \
-  -e POSTGRES_PASSWORD -e POSTGRES_USER=candleforge -e POSTGRES_DB=candleforge \
-  -p 127.0.0.1:5432:5432 -v candle-forge-postgres:/var/lib/postgresql postgres:19
-export Database__ConnectionString="Host=localhost;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
+docker compose up -d --wait postgres
+docker compose ps
+docker compose exec postgres psql -U candleforge -d candleforge -c 'SELECT version();'
 ```
 
-PowerShell configuration for an existing database:
+Compose initializes `candleforge` as the database and bootstrap administrator on the first
+start of an empty volume. Use that account for initial setup and Flyway; provision a separate
+application login with only required data privileges before deploying the importer on the VPS.
+Changing `.env` later does not change an existing database user's password; use PostgreSQL's
+password management for rotations. Compose reads `.env`, but does not export it to your shell.
+
+PowerShell configuration (use the password configured in `.env`):
 
 ```powershell
-$env:Database__ConnectionString = 'Host=localhost;Database=candleforge;Username=candleforge;Password=your-local-password'
-$env:FLYWAY_URL = 'jdbc:postgresql://localhost:5432/candleforge'
+$env:Database__ConnectionString = 'Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge;Username=candleforge;Password=your-local-password'
+$env:FLYWAY_URL = 'jdbc:postgresql://127.0.0.1:5434/candleforge'
 $env:FLYWAY_USER = 'candleforge'
 $env:FLYWAY_PASSWORD = 'your-local-password'
 ```
@@ -45,7 +49,9 @@ $env:FLYWAY_PASSWORD = 'your-local-password'
 On Linux, configure the same database for Flyway using environment variables:
 
 ```bash
-export FLYWAY_URL='jdbc:postgresql://localhost:5432/candleforge'
+export POSTGRES_PASSWORD='the-password-configured-in-your-env-file'
+export Database__ConnectionString="Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge;Username=candleforge;Password=$POSTGRES_PASSWORD"
+export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD="$POSTGRES_PASSWORD"
 ```
@@ -54,10 +60,16 @@ Flyway uses a JDBC URL plus separate credentials; the application uses an Npgsql
 string. Both must point to the same database and schema. Credentials belong in local
 environment variables or Jenkins credentials, never in committed configuration.
 
+The loopback Docker connection examples disable GSS session encryption because this setup
+uses password authentication without Kerberos. Npgsql 10 otherwise attempts GSS negotiation
+by default, which can fail with Windows credentials against the Linux container. This setting
+does not disable TLS; configure TLS separately if the database is accessed over a network.
+
 Then, from the repository root:
 
 ```bash
 dotnet build CandleForge.slnx
+dotnet run --project src/CandleForge -- check-db
 flyway info
 flyway migrate
 flyway validate
@@ -72,6 +84,13 @@ schema changes. The application no longer accepts the `migrate` command or chang
 
 `--help` works without a database. Application exit codes: 0 success,
 1 failure, 130 cancellation. Ctrl+C cancels supported HTTP/database operations.
+
+Use `check-db` to test the application's configured connection without calling Coinbase or
+writing market data. Failures report exception types, PostgreSQL SQLSTATE and socket error
+codes without printing exception messages, passwords or connection strings. Shell environment
+changes apply only to that shell and child processes; an IDE or another terminal may use
+different connection settings. Passwords containing semicolons must be quoted correctly in
+Npgsql connection strings; use a connection-string builder when constructing them dynamically.
 
 ## Import contract
 
@@ -94,7 +113,7 @@ stop the import so the operator can retry later. No account, key or trading perm
 - Missing intervals are counted in logs and `import_pages`. They are not replaced by
   zero-price candles. Valid zero-volume candles are retained. Provider history does not
   guarantee complete coverage; later simulations must account for missing data.
-- Candle identity is `(provider, instrument, interval_seconds, open_time)`, enforced by
+- Candle identity is `(provider_id, instrument, interval_seconds, open_time)`, enforced by
   the primary key. Reimports upsert values to pick up provider corrections.
 - Each page's candles and audit record commit in one transaction. On interruption, rerun
   the **same command**. It safely replays the range, including gaps, instead of skipping
@@ -104,11 +123,16 @@ stop the import so the operator can retry later. No account, key or trading perm
 Inspect imported data and actual storage:
 
 ```sql
-SELECT provider, instrument, interval_seconds, count(*), min(open_time), max(open_time)
-FROM candles GROUP BY provider, instrument, interval_seconds;
+SELECT p.code AS provider, c.instrument, c.interval_seconds, count(*), min(c.open_time), max(c.open_time)
+FROM candles AS c JOIN providers AS p ON p.id = c.provider_id
+GROUP BY p.code, c.instrument, c.interval_seconds;
 
 SELECT run_id, start_time, end_time, candle_count, missing_intervals
 FROM import_pages ORDER BY imported_at DESC LIMIT 20;
+
+SELECT r.id, p.code AS provider, r.instrument, r.interval_seconds, r.requested_start, r.requested_end
+FROM import_runs AS r JOIN providers AS p ON p.id = r.provider_id
+ORDER BY r.created_at DESC LIMIT 20;
 
 SELECT pg_size_pretty(pg_database_size(current_database()));
 SELECT pg_size_pretty(pg_total_relation_size('candles'));
@@ -125,18 +149,25 @@ intervals, ordering, duplicates, unfinished candles, replay after failure, decim
 and HTTP request mapping. The PostgreSQL integration test is skipped unless configured:
 
 ```bash
-export CANDLE_FORGE_TEST_DATABASE='Host=localhost;Database=candleforge_test;Username=candleforge;Password=your-local-password'
-export FLYWAY_URL='jdbc:postgresql://localhost:5432/candleforge_test'
+export CANDLE_FORGE_TEST_DATABASE='Host=127.0.0.1;Port=5434;GSS Encryption Mode=Disable;Database=candleforge_test;Username=candleforge;Password=your-local-password'
+export FLYWAY_URL='jdbc:postgresql://127.0.0.1:5434/candleforge_test'
 export FLYWAY_USER='candleforge'
 export FLYWAY_PASSWORD='your-local-password'
 dotnet test CandleForge.slnx
 ```
 
-Use a dedicated disposable test database. The test creates and drops an isolated schema
-and invokes the real Flyway CLI twice to check migration replay and schema history, then
-checks candle uniqueness and rollback when a page audit insert fails. Flyway must be on
+Use a dedicated disposable test database. The tests create and drop isolated schemas
+and invoke the real Flyway CLI to check fresh installation, migration replay and V1-to-V2
+data preservation, then check candle uniqueness, immutable run metadata, foreign keys and
+transaction rollback of providers, runs, candles and pages when an audit insert fails. Flyway must be on
 `PATH`; both connection settings must address the same test database. The test overrides
 Flyway's default schema to its isolated schema. Without both database settings it is skipped.
+
+Create the test database once with:
+
+```bash
+docker compose exec postgres createdb -U candleforge candleforge_test
+```
 
 ## Transition from the original migration runner
 
@@ -156,11 +187,82 @@ without checking its contents. Keep the legacy `schema_migrations` table as an u
 historical record; Flyway does not read it. No candle or import audit data needs deletion.
 Future migrations start at V2 for both fresh and baselined databases.
 
+## Normalized schema (V2)
+
+`V2__Introduce_providers_and_import_runs.sql` separates provider identity and run metadata
+from individual candles and page audit records. V1 remains unchanged. The tables follow 3NF:
+provider codes depend on provider identity, run configuration depends on run identity, and
+page attributes depend on `(run_id, start_time)`. Instrument strings remain provider-specific
+identifiers; no instrument catalog is required by the current import use case.
+
+```mermaid
+erDiagram
+    providers ||--o{ candles : provides
+    providers ||--o{ import_runs : supplies
+    import_runs ||--o{ import_pages : contains
+    providers {
+        integer id PK
+        text code UK
+    }
+    candles {
+        integer provider_id PK,FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz open_time PK
+        numeric open
+        numeric high
+        numeric low
+        numeric close
+        numeric volume
+    }
+    import_runs {
+        uuid id PK
+        integer provider_id FK
+        text instrument
+        integer interval_seconds
+        timestamptz requested_start
+        timestamptz requested_end
+        timestamptz created_at
+    }
+    import_pages {
+        uuid run_id PK,FK
+        timestamptz start_time PK
+        timestamptz end_time
+        integer candle_count
+        integer missing_intervals
+        timestamptz imported_at
+    }
+```
+
+Before applying V2 to an existing database, stop imports and take a backup. Run `flyway migrate`
+and `flyway validate`, then deploy the matching application version. V1 code cannot write V2.
+Flyway runs V2 transactionally on PostgreSQL. Existing prices, timestamps, volumes, page
+audit records and run IDs are retained. Providers are collected from both legacy tables.
+Runs with conflicting legacy market metadata cause the migration to fail rather than lose data.
+Legacy requested time ranges remain NULL because saved pages cannot establish the original
+request boundaries. New runs store both boundaries. A run is first persisted with its first
+committed page; a failure before that page leaves no run record. Reusing a run ID with different
+configuration is rejected. A new execution still gets a new run ID and safely replays candles.
+
 ## VPS deployment and storage
 
-The intended host is the existing Ubuntu x64 VPS, with no Azure dependency. Start with
-one PostgreSQL instance and an on-demand console importer. A native deployment with
-`systemd` timers can avoid an additional container runtime on the VPS.
+The intended host is the existing Ubuntu x64 VPS, with no Azure dependency. The decision
+is to run Candle Forge's PostgreSQL 19 in Docker, independently of the native PostgreSQL 18
+mail cluster. Port `127.0.0.1:5434` avoids its port 5432 and the old 16 cluster's port 5433.
+Confirm 5434 is free before starting. Native mail clusters and their APT sources need no
+changes. The importer can run natively, on demand or later through a `systemd` timer.
+
+Keep `compose.yaml` and the protected `.env` in a stable directory on the VPS, separate
+from versioned application release directories. Use the same Compose project name across
+releases so the `candle-forge_postgres-data` volume is reused. PostgreSQL data is stored in
+that volume at `/var/lib/postgresql`; it survives container recreation and `docker compose down`.
+Do not use `down --volumes` for a database whose data must be retained.
+
+For updates, deliberately update the image tag, pull and recreate the container. Minor
+updates require a brief restart; major updates need a planned database migration, not just
+an image tag change. A volume is not a backup: schedule PostgreSQL-aware backups such as
+`pg_dump -Fc`, copy them off the VPS and verify restores. Container logs are rotated by
+Compose; database, WAL and backup storage still need monitoring.
 
 Publish on a development machine or CI runner, then copy the output to a versioned release
 directory on the VPS:
