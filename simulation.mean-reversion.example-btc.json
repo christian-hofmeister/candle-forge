@@ -8,8 +8,8 @@
   "lookbackBars": 96,
   "dropPercent": 5,
   "holdingBars": 96,
-  "allocationPercent": 20,
-  "takeProfitPercent": 2,
+  "allocationPercent": 10,
+  "takeProfitPercent": 3,
   "stopLossPercent": 4,
   "feeRate": 0.001,
   "slippageRate": 0.001

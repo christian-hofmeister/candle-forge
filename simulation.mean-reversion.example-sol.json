@@ -1,0 +1,16 @@
+{
+  "strategy": "mean-reversion",
+  "instrument": "SOL-EUR",
+  "intervalSeconds": 900,
+  "start": "2025-01-01T00:00:00Z",
+  "end": "2025-07-01T00:00:00Z",
+  "initialCapital": 10000,
+  "lookbackBars": 96,
+  "dropPercent": 5,
+  "holdingBars": 96,
+  "allocationPercent": 10,
+  "takeProfitPercent": 3,
+  "stopLossPercent": 4,
+  "feeRate": 0.001,
+  "slippageRate": 0.001
+}
