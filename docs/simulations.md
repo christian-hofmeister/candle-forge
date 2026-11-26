@@ -18,7 +18,7 @@ JSON property names are case-insensitive; unknown properties, missing required f
 invalid parameters fail validation. Each invocation creates a separate portfolio and run ID.
 Capital is denominated in the instrument's quote currency (EUR for BTC-EUR).
 
-The implementation supports `breakout`, versions `1`, `2` and `3`. Changing parameters produces
+The implementation supports `breakout` versions `1`, `2`, `3`, and `mean-reversion` version `1`. Changing parameters produces
 a separate configuration, while identical parameters reuse the same configuration record.
 Change the strategy version when its behavior changes, and change the engine version when
 execution semantics change. `ITradingStrategy` is the domain boundary for future strategies;
@@ -132,6 +132,39 @@ lot so an additional purchase is never assigned price movements before its entry
 and phase profits reconcile to the recorded simulation totals. No new SQL tables/indexes
 or migration are needed for v3; configurations and version identities use existing tables.
 
+## Mean reversion v1
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.mean-reversion.example.json
+```
+
+Set `strategy` to `mean-reversion` and supply `dropPercent` to select this separate strategy.
+With `lookbackBars: 24` and `dropPercent: 5`, the current completed close must be at or
+below 95% of the close exactly 24 candle intervals earlier. This compares two closes, not
+the current close with a rolling high. It requires 25 closes before a signal is possible.
+The threshold is inclusive. `DropThresholdNotReached` and `InsufficientHistory` document
+non-entry decisions; entries use `CloseBelowLookbackDrop` with the absolute threshold price.
+
+When flat, the strategy proposes `allocationPercent` of available cash, including the buy
+fee. The engine fills at the next open. While holding, it uses the same net close-time
+profit target, loss limit and maximum holding rules as breakout v2. It does not buy more
+while holding and rejects scale-in fields in its configuration. Continuing declines may
+produce new entries after a full exit: v1 has no recovery confirmation or cooldown.
+
+The H1 example keeps a 20% allocation, 2% net profit target, 4% loss limit, 24-candle
+maximum holding, 0.1% fees and 0.1% slippage. This matches the breakout-v2 stop-4 experiment
+so only the entry logic changes. The 5% decline threshold is an unvalidated hypothesis;
+do not assume a decline predicts recovery. H1 remains development data.
+
+`strategy` defaults to `breakout` for existing files. A breakout configuration rejects
+`dropPercent`; mean reversion requires it and accepts no scale-in settings. Unknown strategy
+codes and unknown JSON fields fail validation. `IStrategyParameters` gives each strategy
+its own typed validated parameters; the shared request factory selects its domain strategy.
+Persistence serializes the concrete parameter type, preserving all fields and prior breakout
+configuration shapes. Registry identity includes both code and version, so mean-reversion v1
+is separate from breakout v1. No new database migration or index is necessary. Snapshot,
+execution and reporting (including phases and excursions) work for both strategy families.
+
 ## Audit and reproducibility
 
 `strategy_versions` identifies the strategy implementation, and `strategy_configurations`
@@ -169,7 +202,7 @@ large minute-level parameter sweeps. Snapshot deduplication/streaming can follow
 dotnet run --project src/CandleForge -- report RUN_ID
 ```
 
-The read-only report works with completed breakout v1/v2/v3 runs stored under schema V3.
+The read-only report works with completed breakout v1/v2/v3 and mean-reversion v1 runs stored under schema V3.
 It rejects missing/incomplete runs. It never reruns the strategy or reads mutable imported
 candles. Prices, fees and reasons come from recorded fills/decisions; the final mark and
 benchmark entry come from that run's candle snapshot.

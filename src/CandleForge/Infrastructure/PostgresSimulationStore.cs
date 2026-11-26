@@ -21,18 +21,19 @@ public sealed class PostgresSimulationStore(NpgsqlDataSource dataSource) : ISimu
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var strategy = new BreakoutStrategy(request.Parameters, request.FeeRate, request.SlippageRate);
+        var strategy = request.CreateStrategy();
         await ExecuteAsync(connection, transaction, """
             INSERT INTO strategy_versions(code, version, description)
             VALUES ($1,$2,$3)
             ON CONFLICT (code, version) DO NOTHING
-            """, cancellationToken, strategy.Code, strategy.Version, strategy.Version switch
+            """, cancellationToken, strategy.Code, strategy.Version, (strategy.Code, strategy.Version) switch
             {
-                "1" => "Close above previous lookback high; exit after holding bars; long-only",
-                "2" => "Breakout with net close-time profit/loss targets and maximum holding bars; next-open execution",
+                ("mean-reversion", "1") => "Close-to-close lookback drop entry; shared net close-time exits; no scale-in",
+                ("breakout", "1") => "Close above previous lookback high; exit after holding bars; long-only",
+                ("breakout", "2") => "Breakout with net close-time profit/loss targets and maximum holding bars; next-open execution",
                 _ => "Breakout with at most one loss-triggered scale-in; shared exits; holding limit from initial entry"
             });
-        var parameters = JsonSerializer.Serialize(request.Parameters, JsonOptions);
+        var parameters = JsonSerializer.Serialize(request.Parameters, request.Parameters.GetType(), JsonOptions);
         var configurationId = (Guid)(await ScalarAsync(connection, transaction, """
             INSERT INTO strategy_configurations(id, strategy_version_id, parameters)
             VALUES ($1, (SELECT id FROM strategy_versions WHERE code = $3 AND version = $4), $2)

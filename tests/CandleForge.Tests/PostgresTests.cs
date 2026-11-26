@@ -124,13 +124,13 @@ public sealed class PostgresTests
                 new(start.AddHours(2), 20, 21, 20, 21, 1), new(start.AddHours(3), 22, 23, 22, 23, 1)];
             await new PostgresCandleStore(dataSource).SavePageAsync(market, Guid.NewGuid(), start, market.End, candles, 0, default);
             var store = new PostgresSimulationStore(dataSource);
-            var request = new SimulationRequest(market, 1000, new(1, 1, 50), 0, 0);
+            var request = new SimulationRequest(market, 1000, new BreakoutParameters(1, 1, 50), 0, 0);
             var snapshot = await store.StartAsync(request, start.AddYears(1), default);
             await using (var mutate = dataSource.CreateCommand("UPDATE candles SET volume = 999"))
                 await mutate.ExecuteNonQueryAsync();
             await using (var retained = dataSource.CreateCommand("SELECT min(volume) FROM simulation_candles"))
                 Assert.Equal(1m, await retained.ExecuteScalarAsync());
-            var result = new SimulationEngine().Run(snapshot.Candles, 3600, 1000, 0, 0, new BreakoutStrategy(request.Parameters), default);
+            var result = new SimulationEngine().Run(snapshot.Candles, 3600, 1000, 0, 0, request.CreateStrategy(), default);
             await using (var constraint = dataSource.CreateCommand("ALTER TABLE simulation_results ADD CONSTRAINT reject_results CHECK (fill_count < 0)"))
                 await constraint.ExecuteNonQueryAsync();
             await Assert.ThrowsAsync<PostgresException>(() => store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default));
@@ -161,10 +161,10 @@ public sealed class PostgresTests
             await store.FailAsync(second.RunId, "Cancelled", "OperationCanceledException", start.AddYears(1), default);
             await using var cancelled = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs WHERE status = 'Cancelled' AND finished_at IS NOT NULL");
             Assert.Equal(1L, await cancelled.ExecuteScalarAsync());
-            var targetRequest = request with { Parameters = new(1, 24, 50, 2, 2) };
+            var targetRequest = request with { Parameters = new BreakoutParameters(1, 24, 50, 2, 2) };
             var targetSnapshot = await store.StartAsync(targetRequest, start.AddYears(1), default);
             var targetResult = new SimulationEngine().Run(targetSnapshot.Candles, 3600, 1000, 0, 0,
-                new BreakoutStrategy(targetRequest.Parameters), default);
+                targetRequest.CreateStrategy(), default);
             await store.CompleteAsync(targetSnapshot.RunId, targetResult, start.AddYears(1), default);
             var targetReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(targetSnapshot.RunId, default);
             Assert.Equal("2", targetReport.Run.StrategyVersion);
@@ -176,10 +176,10 @@ public sealed class PostgresTests
                 new(start.AddHours(2), 100, 100, 94, 94, 1), new(start.AddHours(3), 90, 90, 90, 90, 1),
                 new(start.AddHours(4), 90, 90, 90, 90, 1), new(start.AddHours(5), 90, 90, 90, 90, 1)];
             await new PostgresCandleStore(dataSource).SavePageAsync(scaleMarket, Guid.NewGuid(), start, scaleMarket.End, scaleCandles, 0, default);
-            var scaleRequest = new SimulationRequest(scaleMarket, 1000, new(1, 3, 20, 2, 20, 5, 20), 0, 0);
+            var scaleRequest = new SimulationRequest(scaleMarket, 1000, new BreakoutParameters(1, 3, 20, 2, 20, 5, 20), 0, 0);
             var scaleSnapshot = await store.StartAsync(scaleRequest, start.AddYears(1), default);
             var scaleResult = new SimulationEngine().Run(scaleSnapshot.Candles, 3600, 1000, 0, 0,
-                new BreakoutStrategy(scaleRequest.Parameters), default);
+                scaleRequest.CreateStrategy(), default);
             await store.CompleteAsync(scaleSnapshot.RunId, scaleResult, start.AddYears(1), default);
             var scaleReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(scaleSnapshot.RunId, default);
             Assert.Equal("3", scaleReport.Run.StrategyVersion);
@@ -189,6 +189,20 @@ public sealed class PostgresTests
             Assert.Equal(start.AddHours(5), phase.ExitTime);
             Assert.Equal(2, scaleReport.Trades.ClosedTrades.Count);
             Assert.InRange(scaleReport.Trades.RealizedProfit, -20.00000001m, -19.99999999m);
+            var meanRequest = new SimulationRequest(scaleMarket, 1000, new MeanReversionParameters(1, 5, 2, 20, 2, 4), 0, 0);
+            var meanSnapshot = await store.StartAsync(meanRequest, start.AddYears(1), default);
+            var meanResult = new SimulationEngine().Run(meanSnapshot.Candles, 3600, 1000, 0, 0, meanRequest.CreateStrategy(), default);
+            await store.CompleteAsync(meanSnapshot.RunId, meanResult, start.AddYears(1), default);
+            var meanReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(meanSnapshot.RunId, default);
+            Assert.Equal("mean-reversion", meanReport.Run.Strategy);
+            Assert.Equal("1", meanReport.Run.StrategyVersion);
+            var meanTrade = Assert.Single(meanReport.Trades.ClosedTrades);
+            Assert.Equal("CloseBelowLookbackDrop", meanTrade.EntryReason);
+            Assert.Equal("MaximumHoldingPeriodReached", meanTrade.ExitReason);
+            Assert.Equal(start.AddHours(3), meanTrade.EntryTime);
+            Assert.Equal(start.AddHours(5), meanTrade.ExitTime);
+            await using var meanParameters = dataSource.CreateCommand("SELECT count(*) FROM strategy_configurations c JOIN strategy_versions v ON v.id=c.strategy_version_id WHERE v.code='mean-reversion' AND c.parameters->>'drop_percent'='5'");
+            Assert.Equal(1L, await meanParameters.ExecuteScalarAsync());
         }
         finally
         {

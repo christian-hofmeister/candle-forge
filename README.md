@@ -20,6 +20,7 @@ invoke the application use case.
 ## Strategy simulations
 
 Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
+Mean-reversion variants: [5% and 4% thresholds, H1 and Q3 results](docs/experiments/2025-mean-reversion.md).
 
 Apply Flyway V3, then run a simulation with a separate allocation of capital:
 
@@ -72,6 +73,18 @@ The example buys once more at a 2% estimated net loss using 20% of remaining cas
 entries share a 2% profit target, a 4% loss limit and a 24-candle limit from the first buy.
 These are experiment settings; additional exposure can increase losses. Reports group the
 entries into one position phase and retain separate lot details. No migration is required.
+
+To compare an entry after a decline instead of a breakout:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.mean-reversion.example.json
+```
+
+`mean-reversion v1` buys after a close-to-close drop of at least 5% over 24 candles. The
+example retains the v2 stop-4 comparison's 20% allocation, 2% profit target, 4% stop,
+24-candle maximum holding, 0.1% fee and 0.1% slippage, with no scale-ins. The threshold
+is an experiment hypothesis. Existing files without `strategy` continue using breakout.
+See [mean-reversion semantics](docs/simulations.md#mean-reversion-v1).
 
 ## Setup and first import
 

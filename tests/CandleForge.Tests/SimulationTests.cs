@@ -93,7 +93,7 @@ public sealed class SimulationTests
         var store = new Store([Bar(0, 10, 11)]);
         var useCase = new SimulateStrategy(store, new FixedTime(), NullLogger<SimulateStrategy>.Instance);
         await Assert.ThrowsAsync<InvalidDataException>(() => useCase.ExecuteAsync(
-            new(new("BTC-EUR", 3600, Start, Start.AddHours(3)), 1000, new(1)), default));
+            new(new("BTC-EUR", 3600, Start, Start.AddHours(3)), 1000, new BreakoutParameters(1)), default));
         Assert.Equal("Failed", store.Status);
         Assert.False(store.Completed);
     }

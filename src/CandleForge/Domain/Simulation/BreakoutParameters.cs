@@ -2,7 +2,7 @@ namespace CandleForge.Domain;
 
 public sealed record BreakoutParameters(int LookbackBars = 24, int HoldingBars = 24, decimal AllocationPercent = 20m,
     decimal? TakeProfitPercent = null, decimal? StopLossPercent = null,
-    decimal? ScaleInLossPercent = null, decimal? ScaleInAllocationPercent = null)
+    decimal? ScaleInLossPercent = null, decimal? ScaleInAllocationPercent = null) : IStrategyParameters
 {
     public void Validate()
     {
