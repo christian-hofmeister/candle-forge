@@ -171,6 +171,24 @@ public sealed class PostgresTests
             Assert.Equal("TakeProfitReached", Assert.Single(targetReport.Trades.ClosedTrades).ExitReason);
             await using var targets = dataSource.CreateCommand("SELECT count(*) FROM strategy_configurations c JOIN strategy_versions v ON v.id = c.strategy_version_id WHERE v.version = '2' AND c.parameters->>'take_profit_percent' = '2'");
             Assert.Equal(1L, await targets.ExecuteScalarAsync());
+            var scaleMarket = new ImportRequest("BTC-EUR", 3600, start, start.AddHours(6));
+            Candle[] scaleCandles = [new(start, 90, 90, 90, 90, 1), new(start.AddHours(1), 100, 100, 100, 100, 1),
+                new(start.AddHours(2), 100, 100, 94, 94, 1), new(start.AddHours(3), 90, 90, 90, 90, 1),
+                new(start.AddHours(4), 90, 90, 90, 90, 1), new(start.AddHours(5), 90, 90, 90, 90, 1)];
+            await new PostgresCandleStore(dataSource).SavePageAsync(scaleMarket, Guid.NewGuid(), start, scaleMarket.End, scaleCandles, 0, default);
+            var scaleRequest = new SimulationRequest(scaleMarket, 1000, new(1, 3, 20, 2, 20, 5, 20), 0, 0);
+            var scaleSnapshot = await store.StartAsync(scaleRequest, start.AddYears(1), default);
+            var scaleResult = new SimulationEngine().Run(scaleSnapshot.Candles, 3600, 1000, 0, 0,
+                new BreakoutStrategy(scaleRequest.Parameters), default);
+            await store.CompleteAsync(scaleSnapshot.RunId, scaleResult, start.AddYears(1), default);
+            var scaleReport = await new BuildTradeReport(new PostgresTradeReportReader(dataSource)).ExecuteAsync(scaleSnapshot.RunId, default);
+            Assert.Equal("3", scaleReport.Run.StrategyVersion);
+            var phase = Assert.Single(scaleReport.Trades.Phases);
+            Assert.Equal(2, phase.Entries.Count);
+            Assert.Equal("ScaleInLossReached", phase.Entries[1].DecisionReason);
+            Assert.Equal(start.AddHours(5), phase.ExitTime);
+            Assert.Equal(2, scaleReport.Trades.ClosedTrades.Count);
+            Assert.InRange(scaleReport.Trades.RealizedProfit, -20.00000001m, -19.99999999m);
         }
         finally
         {

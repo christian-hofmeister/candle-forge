@@ -35,9 +35,9 @@ public sealed class PostgresTradeReportReader(NpgsqlDataSource dataSource) : ITr
             command.Parameters.AddWithValue(runId);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken)) throw new InvalidDataException("Completed run has no results.");
-            if (reader.GetString(2) != "breakout" || reader.GetString(3) is not ("1" or "2") ||
+            if (reader.GetString(2) != "breakout" || reader.GetString(3) is not ("1" or "2" or "3") ||
                 reader.GetString(15) != "NextOpen-FeeInclusiveBudget-MarkToMarket-StrictGaps")
-                throw new InvalidOperationException("The report supports breakout v1/v2 with the next-open execution model.");
+                throw new InvalidOperationException("The report supports breakout v1/v2/v3 with the next-open execution model.");
             data = new(runId, reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                 reader.GetFieldValue<DateTimeOffset>(4), reader.GetFieldValue<DateTimeOffset>(5),
                 reader.GetDecimal(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9), reader.GetDecimal(10),

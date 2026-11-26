@@ -19,6 +19,8 @@ invoke the application use case.
 
 ## Strategy simulations
 
+Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
+
 Apply Flyway V3, then run a simulation with a separate allocation of capital:
 
 ```powershell
@@ -59,6 +61,17 @@ The example selects breakout v2 with 2% estimated net take profit, 2% estimated 
 loss, and a 24-candle maximum holding period. Execution still occurs at the next open,
 so targets are not guaranteed fill prices. Existing files without target parameters keep
 breakout v1 behavior. See [exit-rule definitions](docs/simulations.md#close-time-exit-rules-breakout-v2).
+
+To test one bounded averaging-down entry, use breakout v3:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.scale-in.example.json
+```
+
+The example buys once more at a 2% estimated net loss using 20% of remaining cash. Both
+entries share a 2% profit target, a 4% loss limit and a 24-candle limit from the first buy.
+These are experiment settings; additional exposure can increase losses. Reports group the
+entries into one position phase and retain separate lot details. No migration is required.
 
 ## Setup and first import
 

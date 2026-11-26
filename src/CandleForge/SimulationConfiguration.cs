@@ -17,6 +17,8 @@ public sealed record SimulationConfiguration
     public decimal AllocationPercent { get; init; } = 20m;
     public decimal? TakeProfitPercent { get; init; }
     public decimal? StopLossPercent { get; init; }
+    public decimal? ScaleInLossPercent { get; init; }
+    public decimal? ScaleInAllocationPercent { get; init; }
     public decimal FeeRate { get; init; } = 0.006m;
     public decimal SlippageRate { get; init; } = 0.001m;
 
@@ -30,7 +32,8 @@ public sealed record SimulationConfiguration
         }) ?? throw new ArgumentException("Simulation configuration must be a JSON object.");
         var request = new SimulationRequest(new(configuration.Instrument, configuration.IntervalSeconds, configuration.Start, configuration.End),
             configuration.InitialCapital, new BreakoutParameters(configuration.LookbackBars, configuration.HoldingBars,
-                configuration.AllocationPercent, configuration.TakeProfitPercent, configuration.StopLossPercent),
+                configuration.AllocationPercent, configuration.TakeProfitPercent, configuration.StopLossPercent,
+                configuration.ScaleInLossPercent, configuration.ScaleInAllocationPercent),
             configuration.FeeRate, configuration.SlippageRate);
         request.Validate();
         return request;

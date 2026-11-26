@@ -18,7 +18,7 @@ JSON property names are case-insensitive; unknown properties, missing required f
 invalid parameters fail validation. Each invocation creates a separate portfolio and run ID.
 Capital is denominated in the instrument's quote currency (EUR for BTC-EUR).
 
-The implementation supports `breakout`, versions `1` and `2`. Changing parameters produces
+The implementation supports `breakout`, versions `1`, `2` and `3`. Changing parameters produces
 a separate configuration, while identical parameters reuse the same configuration record.
 Change the strategy version when its behavior changes, and change the engine version when
 execution semantics change. `ITradingStrategy` is the domain boundary for future strategies;
@@ -31,8 +31,9 @@ additional strategies need their own validated parameters and explicit registry/
   warm-up within the selected range, not tradable signals.
 - While flat, a strict breakout proposes spending `allocationPercent` of current available
   cash. This is the strategy's sizing decision, not a fixed engine allocation.
-- While holding, wait until `holdingBars` completed candles since entry, then propose
-  selling the whole position. No pyramiding, short selling, borrowing or leverage is used.
+- Version 1 waits until `holdingBars` completed candles since entry, then proposes
+  selling the whole position. Versions 2 and 3 add the rules described below.
+  No short selling, borrowing or leverage is used.
 - The engine validates proposed budget/quantity independently. Orders execute at the
   next candle's open, adjusted adversely by `slippageRate`. Buy budget includes fees.
   A 100% budget cannot consume more than the available cash, even with a price gap.
@@ -90,6 +91,47 @@ timing, fee model and the behavior of v1 strategies are unchanged. Reports accep
 strategy versions and display the recorded exit reason. No schema migration is required:
 existing JSONB configurations and strategy-version tables store the new parameters/version.
 
+## Loss-triggered scale-in (breakout v3)
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.scale-in.example.json
+```
+
+Both `scaleInLossPercent` and `scaleInAllocationPercent` enable v3; omit both to retain
+v1/v2 behavior. The loss threshold must be in (0, 100), allocation in (0, 100]. If a stop
+loss is enabled, its threshold must be strictly greater than the scale-in loss threshold,
+otherwise an exit would always supersede the intended averaging-down entry.
+
+The example specifies a 2% estimated net loss trigger, a single additional buy spending
+20% of remaining cash, a 2% profit target, a 4% stop-loss threshold, and 24 maximum holding
+bars. The 4% stop differs from the v2 example's 2%: compare against a v2 run with the same
+4% stop to isolate the effect of averaging down. These are experimental settings and can
+increase exposure and losses; a lower average entry price is not evidence of an advantage.
+
+At each close, net loss is estimated on the entire position including actual buy fees,
+entry slippage, and estimated sell fees/slippage, exactly as in v2. Priority is stop loss,
+take profit, maximum holding period, then scale-in. Only when still holding, below the
+scale-in threshold, with available cash and no previously filled extra buy in this phase
+does the strategy issue `ScaleInLossReached`. Filling occurs at the next open. Its budget
+includes the new buy fee and is checked by the engine; no money is borrowed. Rejected or
+cancelled orders do not consume the additional-entry allowance.
+
+The engine sums actual entry costs and quantities. Profit/loss targets subsequently apply
+to this combined position; an exit sells all holdings together. The holding clock remains
+anchored to the first filled buy. Extra buys and partial sales do not reset it. A full exit
+resets cost basis, clock and additional-entry count for a new phase. Engine version 3
+identifies this behavior. Earlier strategies do not scale in and retain their existing
+timing/results. Configurations without new fields retain their prior serialized parameters.
+
+Reporting groups fills into position phases, from the first buy until fully flat, and shows
+each entry with its reason, quantity, price and fee. It prints weighted average entry price,
+fee-inclusive unit cost, total invested and total net phase P&L. Closed phase win rate counts
+whole positions; FIFO match win rate still counts individual lot fragments and is labelled
+separately. Open phases are excluded from closed phase win rate. MFE/MAE remain per entry
+lot so an additional purchase is never assigned price movements before its entry. All fees
+and phase profits reconcile to the recorded simulation totals. No new SQL tables/indexes
+or migration are needed for v3; configurations and version identities use existing tables.
+
 ## Audit and reproducibility
 
 `strategy_versions` identifies the strategy implementation, and `strategy_configurations`
@@ -99,7 +141,7 @@ new parameter sets create new identities, rather than changing prior runs.
 `simulation_runs` records configuration, market, UTC range, allocated capital, execution
 assumptions, engine version, SHA-256 of the compiled application assembly and SHA-256 of the
 canonical ordered candle snapshot. Keep the matching source/build artifact for historical
-replays; a hash alone cannot restore an old executable. There is no randomness in engine v1.
+replays; a hash alone cannot restore an old executable. Engine versions 1 through 3 use no randomness.
 
 The start transaction copies imported candles into `simulation_candles` using a consistent
 PostgreSQL snapshot. Later imports cannot change that run's input. The range is validated
@@ -127,7 +169,7 @@ large minute-level parameter sweeps. Snapshot deduplication/streaming can follow
 dotnet run --project src/CandleForge -- report RUN_ID
 ```
 
-The read-only report works with completed breakout v1/v2 runs stored under schema V3.
+The read-only report works with completed breakout v1/v2/v3 runs stored under schema V3.
 It rejects missing/incomplete runs. It never reruns the strategy or reads mutable imported
 candles. Prices, fees and reasons come from recorded fills/decisions; the final mark and
 benchmark entry come from that run's candle snapshot.
