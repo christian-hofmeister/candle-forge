@@ -1,8 +1,8 @@
 # Candle Forge
 
-Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL.
-This is a learning project. Strategy simulations, decision records, result analysis and
-an admin web interface are future work.
+Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL
+and runs reproducible, long-only strategy simulations against stored candles. This is a
+learning project. An admin web interface and real-money trading are outside the current scope.
 
 ## Stack and structure
 
@@ -16,6 +16,25 @@ One executable project keeps the initial structure small. `Domain` owns candle v
 `Application` owns the import and source/store ports; `Infrastructure` contains HTTP and
 PostgreSQL adapters. `Program.cs` is the composition root. Future entry points should
 invoke the application use case.
+
+## Strategy simulations
+
+Apply Flyway V3, then run a simulation with a separate allocation of capital:
+
+```powershell
+flyway migrate
+flyway validate
+dotnet run --project src/CandleForge -- simulate simulation.example.json
+```
+
+The example uses the January 2025 BTC-EUR hourly candles, EUR 10,000 initial capital,
+a 24-candle breakout lookback, a 24-candle holding period, and a strategy-selected budget
+of 20% of available cash per entry. Fees and slippage are explicit assumptions. No live
+trading takes place. Each run retains its own market-data snapshot, decisions, simulated
+orders/fills, equity curve and results. Complete time ranges are required; data gaps fail
+the run. See [simulation rules, schema, queries and indexes](docs/simulations.md) before
+interpreting results or changing assumptions. Existing data is not migrated automatically
+by the application; run Flyway before using this command.
 
 ## Setup and first import
 
@@ -143,6 +162,12 @@ SELECT pg_size_pretty(pg_total_relation_size('candles'));
 ```bash
 dotnet test CandleForge.slnx
 ```
+
+Simulation unit tests additionally cover no look-ahead, next-open fills, strategy-selected
+budgets, fee-inclusive affordability, rejected short sales, end-of-data cancellation,
+mark-to-market equity, drawdown, deterministic replay, cancellation and missing data.
+The PostgreSQL simulation test checks V3, snapshot independence from imported corrections,
+configuration reuse, complete order/fill/decision persistence and atomic result rollback.
 
 Unit tests do not call live Coinbase APIs. They cover boundaries, pagination, missing
 intervals, ordering, duplicates, unfinished candles, replay after failure, decimal parsing

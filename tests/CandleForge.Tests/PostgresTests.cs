@@ -107,6 +107,59 @@ public sealed class PostgresTests
         }
     }
 
+    [PostgresFact]
+    public async Task SimulationRetainsSnapshotAndAtomicallyPersistsReproducibleResults()
+    {
+        var schema = "test_" + Guid.NewGuid().ToString("N");
+        var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
+        try
+        {
+            await MigrateAsync(schema);
+            var settings = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema };
+            await using var dataSource = NpgsqlDataSource.Create(settings.ConnectionString);
+            var start = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var market = new ImportRequest("BTC-EUR", 3600, start, start.AddHours(4));
+            Candle[] candles = [new(start, 10, 11, 10, 11, 1), new(start.AddHours(1), 12, 13, 12, 13, 1),
+                new(start.AddHours(2), 20, 21, 20, 21, 1), new(start.AddHours(3), 22, 23, 22, 23, 1)];
+            await new PostgresCandleStore(dataSource).SavePageAsync(market, Guid.NewGuid(), start, market.End, candles, 0, default);
+            var store = new PostgresSimulationStore(dataSource);
+            var request = new SimulationRequest(market, 1000, new(1, 1, 50), 0, 0);
+            var snapshot = await store.StartAsync(request, start.AddYears(1), default);
+            await using (var mutate = dataSource.CreateCommand("UPDATE candles SET volume = 999"))
+                await mutate.ExecuteNonQueryAsync();
+            await using (var retained = dataSource.CreateCommand("SELECT min(volume) FROM simulation_candles"))
+                Assert.Equal(1m, await retained.ExecuteScalarAsync());
+            var result = new SimulationEngine().Run(snapshot.Candles, 3600, 1000, 0, 0, new BreakoutStrategy(request.Parameters), default);
+            await using (var constraint = dataSource.CreateCommand("ALTER TABLE simulation_results ADD CONSTRAINT reject_results CHECK (fill_count < 0)"))
+                await constraint.ExecuteNonQueryAsync();
+            await Assert.ThrowsAsync<PostgresException>(() => store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default));
+            await using (var partial = dataSource.CreateCommand("SELECT count(*) FROM simulation_decisions"))
+                Assert.Equal(0L, await partial.ExecuteScalarAsync());
+            await using (var constraint = dataSource.CreateCommand("ALTER TABLE simulation_results DROP CONSTRAINT reject_results"))
+                await constraint.ExecuteNonQueryAsync();
+            await store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default);
+            await using (var completed = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs r JOIN simulation_results s ON s.run_id = r.id WHERE r.status = 'Completed' AND s.final_equity = 1050 AND s.fill_count = 2"))
+                Assert.Equal(1L, await completed.ExecuteScalarAsync());
+            await using (var decisions = dataSource.CreateCommand("SELECT count(*) FROM simulation_decisions"))
+                Assert.Equal(4L, await decisions.ExecuteScalarAsync());
+            await using (var fills = dataSource.CreateCommand("SELECT count(*) FROM simulation_fills"))
+                Assert.Equal(2L, await fills.ExecuteScalarAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.CompleteAsync(snapshot.RunId, result, start.AddYears(1), default));
+            var second = await store.StartAsync(request, start.AddYears(1), default);
+            await using (var configurations = dataSource.CreateCommand("SELECT count(*) FROM strategy_configurations"))
+                Assert.Equal(1L, await configurations.ExecuteScalarAsync());
+            await store.FailAsync(second.RunId, "Cancelled", "OperationCanceledException", start.AddYears(1), default);
+            await using var cancelled = dataSource.CreateCommand("SELECT count(*) FROM simulation_runs WHERE status = 'Cancelled' AND finished_at IS NOT NULL");
+            Assert.Equal(1L, await cancelled.ExecuteScalarAsync());
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     private static async Task MigrateAsync(string schema, string? target = null)
     {
         // Exercise the deployment CLI instead of maintaining another migration runner.

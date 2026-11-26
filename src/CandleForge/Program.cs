@@ -12,6 +12,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC");
     Console.WriteLine("       CandleForge check-db");
+    Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("Apply database migrations with Flyway before importing (see README).");
     Console.WriteLine("Example: CandleForge import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z");
     Console.WriteLine("Set Database__ConnectionString in the environment. The import uses [start, end).");
@@ -21,10 +22,12 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 try
 {
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
-    if (!checkDatabase && (args[0] != "import" || args.Length != 5))
+    var simulate = args[0] == "simulate" && args.Length == 2;
+    if (!checkDatabase && !simulate && (args[0] != "import" || args.Length != 5))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
-    var request = checkDatabase ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
+    var request = checkDatabase || simulate ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
+    var simulationRequest = simulate ? await SimulationConfiguration.LoadAsync(args[1]) : null;
     var builder = Host.CreateApplicationBuilder();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
@@ -41,6 +44,8 @@ try
     builder.Services.AddSingleton<PostgresCandleStore>();
     builder.Services.AddSingleton<ICandleStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresCandleStore>());
     builder.Services.AddTransient<ImportCandles>();
+    builder.Services.AddSingleton<ISimulationStore, PostgresSimulationStore>();
+    builder.Services.AddTransient<SimulateStrategy>();
     using var host = builder.Build();
     await host.StartAsync();
     var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
@@ -53,6 +58,10 @@ try
             await using var command = new NpgsqlCommand("SELECT 1", connection);
             await command.ExecuteScalarAsync(lifetime.ApplicationStopping);
             Console.WriteLine("Database connection succeeded.");
+        }
+        else if (simulate)
+        {
+            await host.Services.GetRequiredService<SimulateStrategy>().ExecuteAsync(simulationRequest!, lifetime.ApplicationStopping);
         }
         else
         {
@@ -67,7 +76,7 @@ try
 }
 catch (OperationCanceledException)
 {
-    Console.Error.WriteLine("Import cancelled. Committed pages are retained; rerun the same range to recover.");
+    Console.Error.WriteLine("Operation cancelled. Committed imports and simulation snapshots are retained.");
     return 130;
 }
 catch (Exception exception)
@@ -84,9 +93,4 @@ static DateTimeOffset ParseUtc(string value)
             DateTimeStyles.None, out var timestamp))
         throw new ArgumentException("Timestamps must use ISO 8601 UTC with a trailing Z.");
     return timestamp;
-}
-
-public sealed class DatabaseOptions
-{
-    public string ConnectionString { get; set; } = "";
 }
