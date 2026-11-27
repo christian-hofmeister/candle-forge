@@ -96,6 +96,18 @@ example retains the v2 stop-4 comparison's 20% allocation, 2% profit target, 4% 
 is an experiment hypothesis. Existing files without `strategy` continue using breakout.
 See [mean-reversion semantics](docs/simulations.md#mean-reversion-v1).
 
+To test a pause after an executed stop-loss exit, add
+`"cooldownAfterStopLossBars": 24` to a mean-reversion configuration. This selects
+mean-reversion v2; omitting it or setting it to zero retains v1 behavior. Negative
+values and nonzero cooldowns for breakout are rejected. At a one-hour interval,
+24 bars means 24 hours; at 15 minutes use 96 bars for the same duration.
+The pause starts at the executed stop-loss sell that closes the position, not at
+the signal. A new buy may execute exactly at the end of the pause, based on the
+preceding completed candle. Take-profit and maximum-holding exits do not start a
+pause. Decisions suppressed by the pause are recorded as `StopLossCooldownActive`.
+The setting is retained in the run configuration and existing reports support v2;
+no migration is required. Use a separate configuration file to compare with v1.
+
 ## Setup and first import
 
 Install the .NET 11 SDK, Docker Engine with Compose (Docker Desktop on Windows), and the [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)

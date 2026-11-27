@@ -29,6 +29,7 @@ public sealed class PostgresSimulationStore(NpgsqlDataSource dataSource) : ISimu
             """, cancellationToken, strategy.Code, strategy.Version, (strategy.Code, strategy.Version) switch
             {
                 ("mean-reversion", "1") => "Close-to-close lookback drop entry; shared net close-time exits; no scale-in",
+                ("mean-reversion", "2") => "Mean reversion with a bar-count cooldown after an executed stop-loss exit; next-open execution",
                 ("breakout", "1") => "Close above previous lookback high; exit after holding bars; long-only",
                 ("breakout", "2") => "Breakout with net close-time profit/loss targets and maximum holding bars; next-open execution",
                 _ => "Breakout with at most one loss-triggered scale-in; shared exits; holding limit from initial entry"

@@ -3,7 +3,7 @@ namespace CandleForge.Domain;
 public sealed class MeanReversionStrategy(MeanReversionParameters parameters, decimal feeRate = 0m, decimal slippageRate = 0m) : ITradingStrategy
 {
     public string Code => "mean-reversion";
-    public string Version => "1";
+    public string Version => parameters.CooldownAfterStopLossBars > 0 ? "2" : "1";
 
     public StrategyDecision Decide(IReadOnlyList<Candle> history, Portfolio portfolio)
     {
@@ -14,6 +14,8 @@ public sealed class MeanReversionStrategy(MeanReversionParameters parameters, de
                 parameters.TakeProfitPercent, parameters.StopLossPercent, feeRate, slippageRate)
                 ?? new StrategyDecision("Hold", "HoldingPosition");
         }
+        if (portfolio.BarsSinceStopLoss is { } elapsed && elapsed < parameters.CooldownAfterStopLossBars)
+            return new("Hold", "StopLossCooldownActive");
         if (history.Count <= parameters.LookbackBars)
             return new("Hold", "InsufficientHistory");
         // N intervals separate these closes. The current candle is not part of the reference price.

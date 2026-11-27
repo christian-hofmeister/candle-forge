@@ -14,6 +14,7 @@ public sealed record SimulationConfiguration
     public required decimal InitialCapital { get; init; }
     public string Strategy { get; init; } = "breakout";
     public decimal? DropPercent { get; init; }
+    public int CooldownAfterStopLossBars { get; init; }
     public int LookbackBars { get; init; } = 24;
     public int HoldingBars { get; init; } = 24;
     public decimal AllocationPercent { get; init; } = 20m;
@@ -34,13 +35,14 @@ public sealed record SimulationConfiguration
         }) ?? throw new ArgumentException("Simulation configuration must be a JSON object.");
         IStrategyParameters parameters = configuration.Strategy switch
         {
-            "breakout" when configuration.DropPercent is null => new BreakoutParameters(configuration.LookbackBars,
+            "breakout" when configuration.DropPercent is null && configuration.CooldownAfterStopLossBars == 0 => new BreakoutParameters(configuration.LookbackBars,
                 configuration.HoldingBars, configuration.AllocationPercent, configuration.TakeProfitPercent,
                 configuration.StopLossPercent, configuration.ScaleInLossPercent, configuration.ScaleInAllocationPercent),
             "mean-reversion" when configuration.ScaleInLossPercent is null && configuration.ScaleInAllocationPercent is null
                 => new MeanReversionParameters(configuration.LookbackBars,
                     configuration.DropPercent ?? throw new ArgumentException("Mean reversion requires dropPercent."),
-                    configuration.HoldingBars, configuration.AllocationPercent, configuration.TakeProfitPercent, configuration.StopLossPercent),
+                    configuration.HoldingBars, configuration.AllocationPercent, configuration.TakeProfitPercent, configuration.StopLossPercent,
+                    configuration.CooldownAfterStopLossBars),
             _ => throw new ArgumentException("Unknown strategy or incompatible strategy parameters.")
         };
         var request = new SimulationRequest(new(configuration.Instrument, configuration.IntervalSeconds, configuration.Start, configuration.End),

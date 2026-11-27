@@ -80,6 +80,10 @@ public sealed class MeanReversionTests
             var request = await SimulationConfiguration.LoadAsync(file);
             Assert.IsType<MeanReversionParameters>(request.Parameters);
             Assert.Equal("mean-reversion", request.CreateStrategy().Code);
+            await File.WriteAllTextAsync(file, configuration.Replace("\"dropPercent\":5", "\"dropPercent\":5,\"cooldownAfterStopLossBars\":24"));
+            var cooldownRequest = await SimulationConfiguration.LoadAsync(file);
+            Assert.Equal(24, Assert.IsType<MeanReversionParameters>(cooldownRequest.Parameters).CooldownAfterStopLossBars);
+            Assert.Equal("2", cooldownRequest.CreateStrategy().Version);
             await File.WriteAllTextAsync(file, configuration.Replace("mean-reversion", "unknown"));
             await Assert.ThrowsAsync<ArgumentException>(() => SimulationConfiguration.LoadAsync(file));
             await File.WriteAllTextAsync(file, configuration.Replace("\"strategy\":\"mean-reversion\",\"dropPercent\":5,", ""));
@@ -91,4 +95,54 @@ public sealed class MeanReversionTests
     }
 
     private static Candle Bar(int hour, decimal close) => new(Start.AddHours(hour), close, close, close, close, 1);
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(24, 24)]
+    public void CooldownStartsAtExecutedStopAndAllowsEntryAtExactBoundary(int cooldown, int expectedHours)
+    {
+        var candles = new List<Candle>();
+        var price = 100m;
+        for (var hour = 0; hour < 35; hour++)
+        {
+            candles.Add(Bar(hour, price));
+            price *= 0.9m;
+        }
+        var strategy = new MeanReversionStrategy(new(1, 5, 24, 20, null, 4, cooldown));
+        var result = new SimulationEngine().Run(candles, 3600, 1000, 0, 0, strategy, default);
+        var stop = result.Fills.First(fill => fill.Side == "Sell");
+        var nextBuy = result.Fills.First(fill => fill.Side == "Buy" && fill.Time > stop.Time);
+        Assert.Equal(stop.Time.AddHours(expectedHours), nextBuy.Time);
+        Assert.Equal(cooldown > 0 ? "2" : "1", strategy.Version);
+        if (cooldown > 0)
+            Assert.Contains(result.Decisions, decision => decision.Reason == "StopLossCooldownActive");
+        // Execution state belongs to a run, so reusing the strategy is deterministic.
+        var replay = new SimulationEngine().Run(candles, 3600, 1000, 0, 0, strategy, default);
+        Assert.Equal(result.Fills, replay.Fills);
+    }
+
+    [Fact]
+    public void CooldownDoesNotBlockInitialEntriesOrPositionExits()
+    {
+        var strategy = new MeanReversionStrategy(new(1, 5, 24, 20, 2, 4, 24));
+        Candle[] history = [Bar(0, 100), Bar(1, 90)];
+        Assert.Equal("Buy", strategy.Decide(history, new(1000, 0, 0)).Action);
+        Assert.Equal("StopLossReached", strategy.Decide(history, new(800, 2, 1, 200, BarsSinceStopLoss: 1)).Reason);
+        Assert.Throws<ArgumentException>(() => new MeanReversionParameters(CooldownAfterStopLossBars: -1).Validate());
+    }
+
+    [Theory]
+    [InlineData(2, 24, "TakeProfitReached")]
+    [InlineData(50, 1, "MaximumHoldingPeriodReached")]
+    public void OtherExitReasonsAllowImmediateReentry(decimal target, int holding, string reason)
+    {
+        Candle[] candles = [Bar(0, 100), Bar(1, 90), new(Start.AddHours(2), 90, 100, 90, 100, 1),
+            Bar(3, 80), Bar(4, 80)];
+        var strategy = new MeanReversionStrategy(new(1, 5, holding, 20, target, 4, 24));
+        var result = new SimulationEngine().Run(candles, 3600, 1000, 0, 0, strategy, default);
+        Assert.Equal(reason, result.Decisions[2].Reason);
+        Assert.Equal("Buy", result.Decisions[3].Action);
+        Assert.Equal(Start.AddHours(4), result.Fills[^1].Time);
+        Assert.Equal("Buy", result.Fills[^1].Side);
+    }
 }
