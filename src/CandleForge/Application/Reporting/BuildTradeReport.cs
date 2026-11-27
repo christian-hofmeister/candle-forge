@@ -27,15 +27,36 @@ public sealed class BuildTradeReport(ITradeReportReader reader)
             Math.Abs(report.RealizedProfit + report.UnrealizedProfit - (data.FinalEquity - data.InitialCapital)) > 0.00000001m ||
             Math.Abs(report.OpenTrades.Sum(trade => trade.Quantity) - data.FinalQuantity) > 0.000000000001m)
             throw new InvalidDataException("Trade report does not reconcile with persisted simulation results.");
-        decimal? baseline = null;
-        if (data.BenchmarkOpen is { } open)
+        var full = CalculateBenchmark(data, 1m);
+        var partial = CalculateBenchmark(data, 0.2m);
+        return new(data, report, full.Equity)
         {
-            var price = open * (1m + data.SlippageRate);
-            var quantity = decimal.Round(data.InitialCapital / (price * (1m + data.FeeRate)), 18, MidpointRounding.ToZero);
-            var spent = quantity * price * (1m + data.FeeRate);
-            if (spent > data.InitialCapital) throw new InvalidDataException("Benchmark exceeds its capital allocation.");
-            baseline = data.InitialCapital - spent + quantity * data.FinalClose;
+            BuyAndHoldMaxDrawdownPercent = full.Drawdown,
+            TwentyPercentBuyAndHoldEquity = partial.Equity,
+            TwentyPercentBuyAndHoldMaxDrawdownPercent = partial.Drawdown
+        };
+    }
+
+    private static (decimal? Equity, decimal? Drawdown) CalculateBenchmark(TradeReportData data, decimal allocation)
+    {
+        if (data.BenchmarkOpen is not { } open || data.BenchmarkEntryTime is not { } entryTime)
+            return (null, null);
+
+        var budget = data.InitialCapital * allocation;
+        var price = open * (1m + data.SlippageRate);
+        var quantity = decimal.Round(budget / (price * (1m + data.FeeRate)), 18, MidpointRounding.ToZero);
+        var spent = quantity * price * (1m + data.FeeRate);
+        if (spent > budget) throw new InvalidDataException("Benchmark exceeds its capital allocation.");
+        var cash = data.InitialCapital - spent;
+        // Include initial capital so entry costs count as a loss even in a falling market.
+        var peak = data.InitialCapital;
+        var drawdown = 0m;
+        foreach (var candle in data.Candles.Where(candle => candle.OpenTime >= entryTime))
+        {
+            var equity = cash + quantity * candle.Close;
+            peak = Math.Max(peak, equity);
+            drawdown = Math.Max(drawdown, (peak - equity) / peak * 100m);
         }
-        return new(data, report, baseline);
+        return (cash + quantity * data.FinalClose, drawdown);
     }
 }

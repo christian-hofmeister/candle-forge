@@ -49,6 +49,11 @@ public static class TradeReportFormatter
             ? $"Buy-and-hold from first eligible open {Time(run.BenchmarkEntryTime!.Value)}: equity {Money(baseline)}; return {Number(report.BuyAndHoldReturnPercent)}%"
             : "Buy-and-hold: N/A (no open after strategy warm-up).");
         text.AppendLine("Benchmark invests 100% after warm-up with the same entry fee/slippage; both portfolios use the final close without hypothetical exit fees.");
+        text.AppendLine($"Buy-and-hold maximum close-to-close drawdown: {Number(report.BuyAndHoldMaxDrawdownPercent)}%");
+        text.AppendLine(report.TwentyPercentBuyAndHoldEquity is { } partialBaseline
+            ? $"20% buy-and-hold / 80% cash: equity {Money(partialBaseline)}; return {Number(report.TwentyPercentBuyAndHoldReturnPercent)}%; maximum close-to-close drawdown {Number(report.TwentyPercentBuyAndHoldMaxDrawdownPercent)}%"
+            : "20% buy-and-hold / 80% cash: N/A (no open after strategy warm-up).");
+        text.AppendLine("The 20% benchmark buys once at the same benchmark open, retains uninvested cash without interest, and never rebalances. Drawdowns use snapshot closes and initial capital as the initial peak.");
         text.AppendLine("This compares different market exposure; it does not establish whether individual decisions were good or predict future results.");
         return text.ToString();
     }

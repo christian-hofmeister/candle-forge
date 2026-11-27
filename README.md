@@ -54,6 +54,14 @@ The report also includes gross MFE/MAE per closed trade and open lot from its sa
 snapshot, with exit-candle boundary handling documented in the simulation guide.
 No new migration is required; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
 
+Reports also compare a fixed 20% buy-and-hold allocation with 80% uninvested cash,
+alongside the existing 100% benchmark. Both buy once at the first eligible open after
+warm-up using the recorded entry fees and slippage, with no rebalancing or cash interest.
+Both show maximum close-to-close drawdown from the saved candle snapshot, starting
+with initial capital as the peak and excluding warm-up candles. Final valuations do not
+deduct hypothetical exit costs. Re-run `report RUN_ID` for existing completed runs;
+no new simulation or migration is needed.
+
 To test profit/loss exits at candle close instead of only a fixed holding period:
 
 ```powershell

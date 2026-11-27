@@ -94,6 +94,40 @@ public sealed class TradeReportTests
         Assert.InRange(report.BuyAndHoldEquity!.Value, 999.999999m, 1000.000001m);
         var noEntry = await new BuildTradeReport(new Reader(data with { BenchmarkOpen = null, BenchmarkEntryTime = null })).ExecuteAsync(data.RunId, default);
         Assert.Null(noEntry.BuyAndHoldEquity);
+        Assert.Null(noEntry.TwentyPercentBuyAndHoldEquity);
+        Assert.Null(noEntry.TwentyPercentBuyAndHoldMaxDrawdownPercent);
+    }
+
+    [Fact]
+    public async Task BenchmarksUseSnapshotClosesAfterWarmupAndKeepCashUninvested()
+    {
+        var data = Data() with
+        {
+            BenchmarkEntryTime = Start.AddHours(1), BenchmarkOpen = 100, FinalClose = 90,
+            Candles = [new(Start, 100, 1000, 100, 1000, 1),
+                new(Start.AddHours(1), 100, 120, 100, 120, 1),
+                new(Start.AddHours(2), 120, 120, 90, 90, 1)]
+        };
+        var report = await new BuildTradeReport(new Reader(data)).ExecuteAsync(data.RunId, default);
+        Assert.Equal(900m, report.BuyAndHoldEquity);
+        Assert.Equal(25m, report.BuyAndHoldMaxDrawdownPercent);
+        Assert.Equal(980m, report.TwentyPercentBuyAndHoldEquity);
+        Assert.Equal(-2m, report.TwentyPercentBuyAndHoldReturnPercent);
+        Assert.Equal(60m / 1040m * 100m, report.TwentyPercentBuyAndHoldMaxDrawdownPercent);
+        Assert.Contains("20% buy-and-hold / 80% cash: equity 980.00", TradeReportFormatter.Format(report));
+    }
+
+    [Fact]
+    public async Task BenchmarkDrawdownIncludesEntryFeesAndSlippageFromInitialCapital()
+    {
+        var data = Data() with
+        {
+            BenchmarkOpen = 100, FinalClose = 100, FeeRate = 0.1m, SlippageRate = 0.1m,
+            Candles = [new(Start, 100, 100, 100, 100, 1)]
+        };
+        var report = await new BuildTradeReport(new Reader(data)).ExecuteAsync(data.RunId, default);
+        Assert.InRange(report.TwentyPercentBuyAndHoldEquity!.Value, 965.289256m, 965.289257m);
+        Assert.InRange(report.TwentyPercentBuyAndHoldMaxDrawdownPercent!.Value, 3.471074m, 3.471075m);
     }
 
     [Fact]
