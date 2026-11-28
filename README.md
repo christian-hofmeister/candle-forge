@@ -17,6 +17,16 @@ One executable project keeps the initial structure small. `Domain` owns candle v
 PostgreSQL adapters. `Program.cs` is the composition root. Future entry points should
 invoke the application use case.
 
+The planned browser workflow and shared architecture are described in the
+[admin frontend plan](docs/admin-frontend.md). This is future work; the console remains
+the current entry point.
+
+## Continuous integration
+
+The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
+PostgreSQL integration tests, and archives a release package. See the guide for agent
+prerequisites, Multibranch Pipeline setup, and verification. Deployment is a separate step.
+
 ## Strategy simulations
 
 Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).

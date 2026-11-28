@@ -1,0 +1,3 @@
+Jenkinsfile text eol=lf
+ci/*.sh text eol=lf
+ci/*.py text eol=lf

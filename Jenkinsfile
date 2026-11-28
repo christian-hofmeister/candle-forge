@@ -1,0 +1,97 @@
+pipeline {
+    agent { label 'candle-forge-linux' }
+
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '10'))
+    }
+
+    environment {
+        DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+        DOTNET_NOLOGO = '1'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                deleteDir()
+                checkout scm
+            }
+        }
+        stage('Prerequisites') {
+            steps {
+                sh '''
+                    set -eu
+                    dotnet --version
+                    flyway -v
+                    python3 --version
+                    docker info > /dev/null
+                '''
+            }
+        }
+        stage('Build') {
+            steps {
+                sh '''
+                    set -eu
+                    dotnet restore CandleForge.slnx
+                    dotnet build CandleForge.slnx --configuration Release --no-restore
+                '''
+            }
+        }
+        stage('Unit and adapter tests') {
+            steps {
+                sh '''
+                    set -eu
+                    dotnet test CandleForge.slnx --configuration Release --no-build \
+                        --filter 'FullyQualifiedName!~CandleForge.Tests.PostgresTests' \
+                        --logger 'trx;LogFileName=unit.trx' --results-directory TestResults/unit
+                    python3 ci/verify-test-results.py TestResults/unit/unit.trx
+                '''
+            }
+        }
+        stage('PostgreSQL integration tests') {
+            steps {
+                sh 'bash ci/test-postgres.sh'
+            }
+        }
+        stage('Release artifact') {
+            steps {
+                sh '''
+                    set -eu
+                    commit=$(git rev-parse HEAD)
+                    dotnet publish src/CandleForge/CandleForge.csproj --configuration Release \
+                        --no-restore --self-contained false --output artifacts/publish
+                    printf '%s\\n' "$commit" > artifacts/publish/COMMIT
+                    tar -czf "artifacts/candle-forge-${commit}.tar.gz" -C artifacts/publish .
+                '''
+                archiveArtifacts artifacts: 'artifacts/*.tar.gz', fingerprint: true
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                if (fileExists('TestResults/unit/unit.trx') || fileExists('TestResults/postgres/postgres.trx')) {
+                    mstest testResultsFile: 'TestResults/**/*.trx', failOnError: true
+                    archiveArtifacts artifacts: 'TestResults/**/*.trx', allowEmptyArchive: false
+                }
+            }
+        }
+        cleanup {
+            // Also clean up if Jenkins interrupts the integration-test shell.
+            sh '''
+                set -eu
+                if [ -s .ci-postgres.cid ]; then
+                    container=$(cat .ci-postgres.cid)
+                    if docker container inspect "$container" > /dev/null 2>&1; then
+                        docker rm --force --volumes "$container" > /dev/null
+                    fi
+                    rm -f .ci-postgres.cid
+                fi
+            '''
+        }
+    }
+}

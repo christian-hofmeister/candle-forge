@@ -5,3 +5,5 @@
 **/appsettings.Local.json
 .vs/
 TestResults/
+artifacts/
+.ci-postgres.cid
