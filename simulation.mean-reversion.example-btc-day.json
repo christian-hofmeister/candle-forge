@@ -1,0 +1,17 @@
+{
+  "strategy": "mean-reversion",
+  "instrument": "BTC-EUR",
+  "intervalSeconds": 86400,
+  "start": "2024-10-26T17:15:00Z",
+  "end": "2025-10-25T15:15:00Z",
+  "initialCapital": 10000,
+  "lookbackBars": 30,
+  "dropPercent": 6,
+  "holdingBars": 30,
+  "allocationPercent": 20,
+  "takeProfitPercent": 7,
+  "stopLossPercent": 4,
+  "cooldownAfterStopLossBars": 12,
+  "feeRate": 0.001,
+  "slippageRate": 0.001
+}
