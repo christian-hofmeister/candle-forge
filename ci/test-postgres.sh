@@ -67,8 +67,6 @@ if ! flyway validate > /dev/null 2>&1; then
     exit 1
 fi
 
-unset CANDLE_FORGE_TEST_DATABASE
-
 dotnet test CandleForge.slnx --configuration Release --no-build \
     --filter 'FullyQualifiedName~CandleForge.Tests.PostgresTests' \
     --logger 'trx;LogFileName=postgres.trx' --results-directory TestResults/postgres
