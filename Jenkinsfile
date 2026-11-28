@@ -29,7 +29,7 @@ pipeline {
                     set -eu
                     dotnet --version
                     flyway -v
-                    python30 --version
+                    python3 --version
                     docker info > /dev/null
                 '''
             }
