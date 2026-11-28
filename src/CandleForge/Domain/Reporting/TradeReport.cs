@@ -2,6 +2,7 @@ namespace CandleForge.Domain;
 
 public sealed record TradeReport(IReadOnlyList<ClosedTrade> ClosedTrades, IReadOnlyList<OpenTrade> OpenTrades)
 {
+    public IReadOnlyList<PositionPhase> Phases { get; init; } = [];
     public int Wins => ClosedTrades.Count(trade => trade.NetProfit > 0);
     public int Losses => ClosedTrades.Count(trade => trade.NetProfit < 0);
     public int Breakeven => ClosedTrades.Count(trade => trade.NetProfit == 0);

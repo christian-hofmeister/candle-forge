@@ -19,6 +19,11 @@ invoke the application use case.
 
 ## Strategy simulations
 
+Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
+Mean-reversion variants: [5% and 4% thresholds, H1 and Q3 results](docs/experiments/2025-mean-reversion.md).
+ETH threshold experiments: [reported results for 6%, 5%, 4% and 3%](docs/experiments/eth-mean-reversion.md).
+BTC interval comparison: [hourly versus 15-minute candles with a 24-hour lookback](docs/experiments/2025-btc-intervals.md).
+
 Apply Flyway V3, then run a simulation with a separate allocation of capital:
 
 ```powershell
@@ -44,8 +49,64 @@ dotnet run --project src/CandleForge -- report 63d1061c-5fbf-4caa-8879-8077611b6
 
 Replace the UUID with your run ID. The report lists closed trades, decision reasons,
 holding periods, entry/exit fees and net profit, followed by remaining open positions,
-win rate, portfolio drawdown and a buy-and-hold comparison. No new migration is required
-for reporting; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+win rate, portfolio drawdown and a buy-and-hold comparison.
+The report also includes gross MFE/MAE per closed trade and open lot from its saved candle
+snapshot, with exit-candle boundary handling documented in the simulation guide.
+No new migration is required; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+
+Reports also compare a fixed 20% buy-and-hold allocation with 80% uninvested cash,
+alongside the existing 100% benchmark. Both buy once at the first eligible open after
+warm-up using the recorded entry fees and slippage, with no rebalancing or cash interest.
+Both show maximum close-to-close drawdown from the saved candle snapshot, starting
+with initial capital as the peak and excluding warm-up candles. Final valuations do not
+deduct hypothetical exit costs. Re-run `report RUN_ID` for existing completed runs;
+no new simulation or migration is needed.
+
+To test profit/loss exits at candle close instead of only a fixed holding period:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.exit-rules.example.json
+```
+
+The example selects breakout v2 with 2% estimated net take profit, 2% estimated net stop
+loss, and a 24-candle maximum holding period. Execution still occurs at the next open,
+so targets are not guaranteed fill prices. Existing files without target parameters keep
+breakout v1 behavior. See [exit-rule definitions](docs/simulations.md#close-time-exit-rules-breakout-v2).
+
+To test one bounded averaging-down entry, use breakout v3:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.scale-in.example.json
+```
+
+The example buys once more at a 2% estimated net loss using 20% of remaining cash. Both
+entries share a 2% profit target, a 4% loss limit and a 24-candle limit from the first buy.
+These are experiment settings; additional exposure can increase losses. Reports group the
+entries into one position phase and retain separate lot details. No migration is required.
+
+To compare an entry after a decline instead of a breakout:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.mean-reversion.example.json
+```
+
+`mean-reversion v1` buys after a close-to-close drop of at least 5% over 24 candles. The
+example retains the v2 stop-4 comparison's 20% allocation, 2% profit target, 4% stop,
+24-candle maximum holding, 0.1% fee and 0.1% slippage, with no scale-ins. The threshold
+is an experiment hypothesis. Existing files without `strategy` continue using breakout.
+See [mean-reversion semantics](docs/simulations.md#mean-reversion-v1).
+
+To test a pause after an executed stop-loss exit, add
+`"cooldownAfterStopLossBars": 24` to a mean-reversion configuration. This selects
+mean-reversion v2; omitting it or setting it to zero retains v1 behavior. Negative
+values and nonzero cooldowns for breakout are rejected. At a one-hour interval,
+24 bars means 24 hours; at 15 minutes use 96 bars for the same duration.
+The pause starts at the executed stop-loss sell that closes the position, not at
+the signal. A new buy may execute exactly at the end of the pause, based on the
+preceding completed candle. Take-profit and maximum-holding exits do not start a
+pause. Decisions suppressed by the pause are recorded as `StopLossCooldownActive`.
+The setting is retained in the run configuration and existing reports support v2;
+no migration is required. Use a separate configuration file to compare with v1.
 
 ## Setup and first import
 

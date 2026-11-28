@@ -23,7 +23,7 @@ public sealed class PostgresTradeReportReader(NpgsqlDataSource dataSource) : ITr
             SELECT r.instrument, p.code, v.code, v.version, r.start_time, r.end_time, r.initial_capital,
                    s.final_equity, s.final_quantity, s.total_fees, s.max_drawdown_percent, r.fee_rate, r.slippage_rate,
                    (SELECT close FROM simulation_candles WHERE run_id = r.id ORDER BY open_time DESC LIMIT 1),
-                   c.parameters, r.execution_model
+                   c.parameters, r.execution_model, r.interval_seconds
             FROM simulation_runs r
             JOIN providers p ON p.id = r.provider_id
             JOIN strategy_configurations c ON c.id = r.configuration_id
@@ -35,13 +35,16 @@ public sealed class PostgresTradeReportReader(NpgsqlDataSource dataSource) : ITr
             command.Parameters.AddWithValue(runId);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken)) throw new InvalidDataException("Completed run has no results.");
-            if (reader.GetString(2) != "breakout" || reader.GetString(3) != "1" ||
+            var supportedStrategy = reader.GetString(2) == "breakout" && reader.GetString(3) is "1" or "2" or "3"
+                || reader.GetString(2) == "mean-reversion" && reader.GetString(3) is "1" or "2";
+            if (!supportedStrategy ||
                 reader.GetString(15) != "NextOpen-FeeInclusiveBudget-MarkToMarket-StrictGaps")
-                throw new InvalidOperationException("The report currently supports breakout v1 with the next-open execution model.");
+                throw new InvalidOperationException("The report supports breakout v1/v2/v3 and mean-reversion v1/v2 with next-open execution.");
             data = new(runId, reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                 reader.GetFieldValue<DateTimeOffset>(4), reader.GetFieldValue<DateTimeOffset>(5),
                 reader.GetDecimal(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9), reader.GetDecimal(10),
-                reader.GetDecimal(11), reader.GetDecimal(12), reader.GetDecimal(13), null, null, []);
+                reader.GetDecimal(11), reader.GetDecimal(12), reader.GetDecimal(13), null, null, [])
+                { IntervalSeconds = reader.GetInt32(16) };
             using var json = System.Text.Json.JsonDocument.Parse(reader.GetString(14));
             var lookback = json.RootElement.GetProperty("lookback_bars").GetInt32();
             if (lookback < 1 || lookback == int.MaxValue) throw new InvalidDataException("Invalid recorded lookback.");
@@ -73,7 +76,19 @@ public sealed class PostgresTradeReportReader(NpgsqlDataSource dataSource) : ITr
                 fills.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetInt32(1), reader.GetString(2), reader.GetDecimal(3),
                     reader.GetDecimal(4), reader.GetDecimal(5), reader.GetString(6)));
         }
+        var candles = new List<Candle>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT open_time, open, high, low, close, volume FROM simulation_candles
+            WHERE run_id = $1 ORDER BY open_time
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue(runId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                candles.Add(new(reader.GetFieldValue<DateTimeOffset>(0), reader.GetDecimal(1), reader.GetDecimal(2),
+                    reader.GetDecimal(3), reader.GetDecimal(4), reader.GetDecimal(5)));
+        }
         await transaction.CommitAsync(cancellationToken);
-        return data with { Fills = fills };
+        return data with { Fills = fills, Candles = candles };
     }
 }

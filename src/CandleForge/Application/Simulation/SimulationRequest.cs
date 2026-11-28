@@ -2,9 +2,16 @@ using CandleForge.Domain;
 
 namespace CandleForge.Application;
 
-public sealed record SimulationRequest(ImportRequest Market, decimal InitialCapital, BreakoutParameters Parameters,
+public sealed record SimulationRequest(ImportRequest Market, decimal InitialCapital, IStrategyParameters Parameters,
     decimal FeeRate = 0.006m, decimal SlippageRate = 0.001m)
 {
+    public ITradingStrategy CreateStrategy() => Parameters switch
+    {
+        BreakoutParameters breakout => new BreakoutStrategy(breakout, FeeRate, SlippageRate),
+        MeanReversionParameters meanReversion => new MeanReversionStrategy(meanReversion, FeeRate, SlippageRate),
+        _ => throw new ArgumentException("Unsupported strategy parameters.")
+    };
+
     public void Validate()
     {
         Parameters.Validate();

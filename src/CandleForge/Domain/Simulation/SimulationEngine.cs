@@ -2,7 +2,7 @@ namespace CandleForge.Domain;
 
 public sealed class SimulationEngine
 {
-    public const string Version = "1";
+    public const string Version = "4";
 
     public SimulationResult Run(IReadOnlyList<Candle> candles, int intervalSeconds, decimal initialCapital,
         decimal feeRate, decimal slippageRate, ITradingStrategy strategy, CancellationToken cancellationToken)
@@ -11,7 +11,9 @@ public sealed class SimulationEngine
             throw new ArgumentException("Invalid simulation data, capital or execution rates.");
         var cash = initialCapital;
         var quantity = 0m;
+        var entryCost = 0m;
         var barsHeld = 0;
+        var additionalEntries = 0;
         var peak = initialCapital;
         var drawdown = 0m;
         var fees = 0m;
@@ -22,6 +24,7 @@ public sealed class SimulationEngine
         var equity = new List<EquityPoint>();
         StrategyDecision? pending = null;
         var pendingSequence = 0;
+        int? lastStopLossIndex = null;
 
         for (var index = 0; index < candles.Count; index++)
         {
@@ -49,12 +52,26 @@ public sealed class SimulationEngine
                     orders.Add(new(pendingSequence, pending.Action, pending.Budget, pending.Quantity, "Rejected", "InsufficientFundsOrQuantity"));
                 else
                 {
+                    var hadPosition = quantity > 0;
+                    if (pending.Action == "Buy")
+                    {
+                        if (hadPosition) additionalEntries++;
+                        else additionalEntries = 0;
+                    }
+                    entryCost = pending.Action == "Buy" ? entryCost + notional + fee
+                        : fillQuantity == quantity ? 0m : entryCost * (quantity - fillQuantity) / quantity;
                     cash += pending.Action == "Buy" ? -(notional + fee) : notional - fee;
                     quantity += pending.Action == "Buy" ? fillQuantity : -fillQuantity;
-                    barsHeld = 0;
+                    if (!hadPosition || quantity == 0)
+                    {
+                        barsHeld = 0;
+                        if (quantity == 0) additionalEntries = 0;
+                    }
                     fees += fee;
                     orders.Add(new(pendingSequence, pending.Action, pending.Budget, pending.Quantity, "Filled", "NextOpen"));
                     fills.Add(new(pendingSequence, candle.OpenTime, pending.Action, price, fillQuantity, fee));
+                    if (pending.Action == "Sell" && pending.Reason == "StopLossReached" && quantity == 0)
+                        lastStopLossIndex = index;
                 }
                 pending = null;
             }
@@ -66,7 +83,9 @@ public sealed class SimulationEngine
             drawdown = Math.Max(drawdown, (peak - value) / peak * 100m);
             equity.Add(new(closeTime, cash, quantity, candle.Close, value));
             history.Add(candle);
-            var decision = strategy.Decide(history.AsReadOnly(), new(cash, quantity, barsHeld));
+            // The next open is this close: N elapsed bars permit a fill exactly N intervals after the stop fill.
+            var elapsedSinceStop = lastStopLossIndex is { } stopIndex ? (int?)(index - stopIndex + 1) : null;
+            var decision = strategy.Decide(history.AsReadOnly(), new(cash, quantity, barsHeld, entryCost, additionalEntries, elapsedSinceStop));
             decisions.Add(new(index, closeTime, decision.Action, decision.Reason, decision.Budget, decision.Quantity,
                 decision.Threshold, candle.Close, cash, quantity));
             if (decision.Action == "Hold") continue;
