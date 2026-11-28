@@ -15,12 +15,14 @@ pipeline {
 
     stages {
         stage('Checkout') {
+            // Checkout the source code from the repository
             steps {
                 deleteDir()
                 checkout scm
             }
         }
         stage('Prerequisites') {
+            // Ensure required tools and dependencies are available
             steps {
                 sh '''
                     set -eu
@@ -32,6 +34,7 @@ pipeline {
             }
         }
         stage('Build') {
+            // Build the project using the .NET SDK
             steps {
                 sh '''
                     set -eu
@@ -41,6 +44,7 @@ pipeline {
             }
         }
         stage('Unit and adapter tests') {
+            // Run unit and adapter tests for the project
             steps {
                 sh '''
                     set -eu
@@ -52,12 +56,14 @@ pipeline {
             }
         }
         stage('PostgreSQL integration tests') {
+            // Run integration tests against a PostgreSQL database
             steps {
                 sh 'bash ci/test-postgres.sh'
             }
         }
         stage('Release artifact') {
             steps {
+                // Release the artifact for the current commit
                 sh '''
                     set -eu
                     commit=$(git rev-parse HEAD)
@@ -74,6 +80,7 @@ pipeline {
     post {
         always {
             script {
+                // Archive test results if they exist
                 if (fileExists('TestResults/unit/unit.trx') || fileExists('TestResults/postgres/postgres.trx')) {
                     mstest testResultsFile: 'TestResults/**/*.trx', failOnError: true
                     archiveArtifacts artifacts: 'TestResults/**/*.trx', allowEmptyArchive: false
