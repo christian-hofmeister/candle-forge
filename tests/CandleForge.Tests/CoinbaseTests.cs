@@ -22,7 +22,7 @@ public sealed class CoinbaseTests
         var candles = await source.FetchAsync(new("BTC-EUR", 3600, start, start.AddHours(1)), start, start.AddHours(1), default);
         Assert.Equal(1.123456789012345678m, Assert.Single(candles).Open);
         Assert.Contains("/market/products/BTC-EUR/candles?", handler.Uri!.ToString());
-        Assert.Contains("granularity=ONE_HOUR", handler.Uri.ToString());
+        Assert.Contains("granularity=ONE_HOURXXX", handler.Uri.ToString());
     }
 
     [Fact]
