@@ -2,6 +2,7 @@ pipeline {
     agent { label 'candle-forge-linux' }
 
     options {
+        // Skip the default checkout, disable concurrent builds, set a timeout, and configure build discarding
         skipDefaultCheckout()
         disableConcurrentBuilds()
         timeout(time: 20, unit: 'MINUTES')
