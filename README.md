@@ -25,6 +25,14 @@ Shared import, simulation configuration and report contracts are documented in
 [Application contracts](docs/application-contracts.md). Simulation JSON supports an optional
 `schemaVersion` (currently 1) and `strategyVersion` to reject unintended strategy changes.
 
+## API host
+
+A separate ASP.NET Core host provides a local liveness endpoint at
+`http://localhost:5080/api/health`. Run it with
+`dotnet run --project src/CandleForge.Api`. See the [API host guide](docs/api.md)
+for configuration, verification, and current scope. Business endpoints and the
+admin frontend are not implemented yet.
+
 ## Continuous integration
 
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
