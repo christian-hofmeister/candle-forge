@@ -14,6 +14,8 @@ public sealed record SimulationRequest(ImportRequest Market, decimal InitialCapi
 
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Market);
+        ArgumentNullException.ThrowIfNull(Parameters);
         Parameters.Validate();
         if (InitialCapital <= 0 || FeeRate < 0 || FeeRate >= 1 || SlippageRate < 0 || SlippageRate >= 1)
             throw new ArgumentException("Capital must be positive and fee/slippage rates must be in [0, 1).");

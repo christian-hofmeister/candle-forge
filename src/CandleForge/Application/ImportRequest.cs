@@ -12,6 +12,7 @@ public sealed record ImportRequest
 
     public ImportRequest(string instrument, int intervalSeconds, DateTimeOffset start, DateTimeOffset end)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instrument);
         if (!Regex.IsMatch(instrument, "^[A-Z0-9]+-[A-Z0-9]+$", RegexOptions.CultureInvariant))
             throw new ArgumentException("Instrument must be a Coinbase product ID, for example BTC-EUR.");
         if (intervalSeconds is not (60 or 300 or 900 or 1800 or 3600 or 7200 or 14400 or 21600 or 86400))

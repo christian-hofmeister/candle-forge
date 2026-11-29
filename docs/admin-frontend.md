@@ -35,6 +35,9 @@ API is only needed if a client or integration requires that boundary.
 
 ## Shared types
 
+The initial implemented [Application contracts](application-contracts.md) cover import
+results, simulation configuration validation/version pinning, execution and reports.
+
 Reuse Application request and result types where their meaning fits both hosts.
 Introduce DTOs for presentation or API contracts when necessary, such as a simulation
 summary for a run list. Keep persistence models internal to Infrastructure and avoid
