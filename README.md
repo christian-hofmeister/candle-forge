@@ -21,6 +21,10 @@ The planned browser workflow and shared architecture are described in the
 [admin frontend plan](docs/admin-frontend.md). This is future work; the console remains
 the current entry point.
 
+Shared import, simulation configuration and report contracts are documented in
+[Application contracts](docs/application-contracts.md). Simulation JSON supports an optional
+`schemaVersion` (currently 1) and `strategyVersion` to reject unintended strategy changes.
+
 ## Continuous integration
 
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated

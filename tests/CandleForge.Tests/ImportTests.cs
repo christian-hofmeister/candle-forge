@@ -14,7 +14,12 @@ public sealed class ImportTests
     {
         var source = new Source((_, _) => []);
         var store = new Store();
-        await Importer(source, store).ExecuteAsync(new("BTC-EUR", 60, Start, Start.AddMinutes(301)), default);
+        var result = await Importer(source, store).ExecuteAsync(new("BTC-EUR", 60, Start, Start.AddMinutes(301)), default);
+        Assert.NotEqual(Guid.Empty, result.RunId);
+        Assert.Equal(0, result.CandleCount);
+        Assert.Equal(301, result.MissingIntervals);
+        Assert.Equal(2, result.PageCount);
+        Assert.All(store.RunIds, runId => Assert.Equal(result.RunId, runId));
         Assert.Equal(new[] { (Start, Start.AddMinutes(300)), (Start.AddMinutes(300), Start.AddMinutes(301)) }, source.Ranges);
         Assert.Equal(new[] { 300, 1 }, store.Pages.Select(page => page.Missing));
     }
@@ -27,7 +32,9 @@ public sealed class ImportTests
         var store = new Store();
         var source = new Source((_, _) => [second, first, first, CandleAt(Start.AddMinutes(-1)), CandleAt(Start.AddMinutes(3))]);
         var count = await Importer(source, store).ExecuteAsync(new("BTC-EUR", 60, Start, Start.AddMinutes(3)), default);
-        Assert.Equal(2, count);
+        Assert.Equal(2, count.CandleCount);
+        Assert.Equal(1, count.MissingIntervals);
+        Assert.Equal(1, count.PageCount);
         Assert.Equal(new[] { first, second }, store.Pages.Single().Candles);
         Assert.Equal(1, store.Pages.Single().Missing);
     }
@@ -98,11 +105,13 @@ public sealed class ImportTests
     private sealed class Store : ICandleStore
     {
         public bool Fail { get; set; }
+        public List<Guid> RunIds { get; } = [];
         public List<(IReadOnlyList<Candle> Candles, int Missing)> Pages { get; } = [];
         public Task SavePageAsync(ImportRequest request, Guid runId, DateTimeOffset start, DateTimeOffset end,
             IReadOnlyList<Candle> candles, int missingIntervals, CancellationToken cancellationToken)
         {
             if (Fail) throw new IOException("Simulated storage failure.");
+            RunIds.Add(runId);
             Pages.Add((candles, missingIntervals));
             return Task.CompletedTask;
         }

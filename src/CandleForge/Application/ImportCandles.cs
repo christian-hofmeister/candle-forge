@@ -9,13 +9,15 @@ public sealed class ImportCandles(ICandleSource source, ICandleStore store, Time
     // Stay below the provider's 350-bucket limit even when its end boundary is inclusive.
     public const int PageSize = 300;
 
-    public async Task<int> ExecuteAsync(ImportRequest request, CancellationToken cancellationToken)
+    public async Task<ImportResult> ExecuteAsync(ImportRequest request, CancellationToken cancellationToken)
     {
         if (request.End > timeProvider.GetUtcNow())
             throw new ArgumentException("The end boundary must not include an unfinished candle.");
 
         var runId = Guid.NewGuid();
-        var total = 0;
+        long total = 0;
+        long missingTotal = 0;
+        var pageCount = 0;
         for (var start = request.Start; start < request.End;)
         {
             var end = start.AddSeconds((long)request.IntervalSeconds * PageSize);
@@ -37,11 +39,13 @@ public sealed class ImportCandles(ICandleSource source, ICandleStore store, Time
             var missing = (int)((end - start).TotalSeconds / request.IntervalSeconds) - candles.Length;
             await store.SavePageAsync(request, runId, start, end, candles, missing, cancellationToken);
             total += candles.Length;
+            missingTotal += missing;
+            pageCount++;
             logger.LogInformation(
                 "Run {RunId}: {Provider} {Instrument} {IntervalSeconds}s [{Start}, {End}): {Count} candles, {Missing} missing intervals",
                 runId, ImportRequest.Provider, request.Instrument, request.IntervalSeconds, start, end, candles.Length, missing);
             start = end;
         }
-        return total;
+        return new(runId, total, missingTotal, pageCount);
     }
 }
