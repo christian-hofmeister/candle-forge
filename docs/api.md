@@ -48,8 +48,10 @@ release archive continues to package only the console application.
 ## Boundaries and future work
 
 Keep this unauthenticated host local until access protection is implemented. No
-business endpoints, authentication, OpenAPI generation, React frontend, or production
-deployment are included in this first step of issue #9.
+business endpoints, authentication, OpenAPI generation, or production deployment are
+included yet. A React stub now uses the health endpoint; see
+[local admin frontend development](admin-development.md) for the development proxy
+and commands to run both hosts.
 
 Future endpoints should invoke shared Application use cases rather than duplicate
 console orchestration or simulation rules. Extract reusable libraries when those

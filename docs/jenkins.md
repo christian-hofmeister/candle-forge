@@ -9,6 +9,7 @@ or access a development or production database.
 Provision a dedicated Linux agent labelled `candle-forge-linux` with:
 
 - Git, Bash, Python 3, tar, and standard Unix utilities.
+- Node.js 24.x (at least 24.15.0) and npm 11.x on the agent's PATH, with registry access.
 - The .NET SDK selected by `global.json`.
 - Flyway CLI on `PATH`, including its Java runtime and PostgreSQL support.
 - Docker CLI connected to a local Docker Engine, with permission to run containers.
@@ -41,7 +42,10 @@ must be applied on the Jenkins controller. Consult the official
 ## Build behavior
 
 The pipeline checks out a clean workspace, checks tools, restores dependencies, and
-builds the solution in Release mode. Unit and adapter tests run separately from
+builds the solution in Release mode, including the API host. A separate Frontend build
+stage installs locked npm dependencies and runs TypeScript checks and the Vite build.
+Frontend setup is described in [local admin frontend development](admin-development.md).
+Unit and adapter tests run separately from
 PostgreSQL integration tests. Both produce TRX reports; empty selections, skipped
 tests, and failed tests fail CI.
 

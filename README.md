@@ -31,7 +31,9 @@ A separate ASP.NET Core host provides a local liveness endpoint at
 `http://localhost:5080/api/health`. Run it with
 `dotnet run --project src/CandleForge.Api`. See the [API host guide](docs/api.md)
 for configuration, verification, and current scope. Business endpoints and the
-admin frontend are not implemented yet.
+admin features are not implemented yet. A React and TypeScript stub checks API
+connectivity. See [local admin frontend development](docs/admin-development.md)
+for prerequisites, start commands, routing, and frontend build verification.
 
 ## Continuous integration
 

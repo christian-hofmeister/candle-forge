@@ -30,6 +30,8 @@ pipeline {
                     dotnet --version
                     flyway -v
                     python3 --version
+                    node --version
+                    npm --version
                     docker info > /dev/null
                 '''
             }
@@ -42,6 +44,17 @@ pipeline {
                     dotnet restore CandleForge.slnx
                     dotnet build CandleForge.slnx --configuration Release --no-restore
                 '''
+            }
+        }
+        stage('Frontend build') {
+            steps {
+                dir('src/CandleForge.Admin') {
+                    sh '''
+                        set -eu
+                        npm ci --no-audit --no-fund
+                        npm run build
+                    '''
+                }
             }
         }
         stage('Unit and adapter tests') {
