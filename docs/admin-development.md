@@ -26,7 +26,7 @@ dotnet run --project src/CandleForge.Api
 Start the frontend in a second terminal:
 
 ```powershell
-npm --prefix src/CandleForge.Admin run dev
+npm.cmd --prefix src/CandleForge.Admin run dev
 ```
 
 Open `http://localhost:5173`. Both servers bind to localhost. The frontend port is
