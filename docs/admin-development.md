@@ -25,10 +25,15 @@ dotnet run --project src/CandleForge.Api
 
 Start the frontend in a second terminal:
 
-```powershell
-linux: 
+linux:
+
+```bash
 npm --prefix src/CandleForge.Admin run dev
-windows (PowerShell execution policy): 
+```
+
+powershell (execution policy)
+
+```powershell
 npm.cmd --prefix src/CandleForge.Admin run dev
 ```
 
