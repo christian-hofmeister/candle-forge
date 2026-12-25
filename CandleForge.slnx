@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/CandleForge/CandleForge.csproj" />
+    <Project Path="src/CandleForge.Api/CandleForge.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CandleForge.Tests/CandleForge.Tests.csproj" />

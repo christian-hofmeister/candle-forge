@@ -1,6 +1,8 @@
 # Planned admin frontend
 
-Status: planned; no web interface is implemented yet.
+Status: a local React/TypeScript stub and a separate ASP.NET Core API host are
+implemented. The stub checks API connectivity; simulation and report screens are
+planned. See [local development](admin-development.md) for setup and verification.
 
 ## Purpose and initial scope
 
@@ -28,10 +30,10 @@ implements PostgreSQL and market-data access. Each host configures dependency
 injection, logging, configuration, and its entry points. UI components must not
 duplicate simulation rules or access the database directly.
 
-ASP.NET Core with server-side Blazor is a candidate for the initial implementation,
-allowing C# throughout and direct calls to Application use cases. The framework choice
-is provisional and should be confirmed when implementation starts. A separate HTTP
-API is only needed if a client or integration requires that boundary.
+The frontend uses React with TypeScript and calls an ASP.NET Core HTTP API. Keep both
+in this repository with separate build tooling. API endpoints will call Application
+use cases; the frontend consumes API contracts rather than C# persistence models.
+OpenAPI-generated TypeScript contracts can be introduced when API contracts are defined.
 
 ## Shared types
 

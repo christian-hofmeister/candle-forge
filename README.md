@@ -25,11 +25,23 @@ Shared import, simulation configuration and report contracts are documented in
 [Application contracts](docs/application-contracts.md). Simulation JSON supports an optional
 `schemaVersion` (currently 1) and `strategyVersion` to reject unintended strategy changes.
 
+## API host
+
+A separate ASP.NET Core host provides a local liveness endpoint at
+`http://localhost:5080/api/health`. Run it with
+`dotnet run --project src/CandleForge.Api`. See the [API host guide](docs/api.md)
+for configuration, verification, and current scope. Business endpoints and the
+admin features are not implemented yet. A React and TypeScript stub checks API
+connectivity. See [local admin frontend development](docs/admin-development.md)
+for prerequisites, start commands, routing, and frontend build verification.
+
 ## Continuous integration
 
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
 PostgreSQL integration tests, and archives a release package. See the guide for agent
-prerequisites, Multibranch Pipeline setup, and verification. Deployment is a separate step.
+prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
+`develop` deploys the web application to staging; version tags on `main` deploy to
+production. See the guide for the required VPS services, permissions and HTTPS setup.
 
 ## Strategy simulations
 
@@ -385,7 +397,8 @@ dotnet publish src/CandleForge -c Release -r linux-x64 --self-contained true -o 
 Run the published `CandleForge` executable with the arguments above. Supply the connection
 string through a protected environment file or service configuration. Use an unprivileged
 application account, keep PostgreSQL bound to localhost, and verify native Linux runtime
-prerequisites before execution. This repository does not deploy to or change the VPS.
+prerequisites before execution. Console deployment remains manual; Jenkins can deploy
+the separate API and frontend as described in the [Jenkins guide](docs/jenkins.md).
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run

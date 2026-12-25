@@ -30,6 +30,8 @@ pipeline {
                     dotnet --version
                     flyway -v
                     python3 --version
+                    node --version
+                    npm --version
                     docker info > /dev/null
                 '''
             }
@@ -42,6 +44,17 @@ pipeline {
                     dotnet restore CandleForge.slnx
                     dotnet build CandleForge.slnx --configuration Release --no-restore
                 '''
+            }
+        }
+        stage('Frontend build') {
+            steps {
+                dir('src/CandleForge.Admin') {
+                    sh '''
+                        set -eu
+                        npm ci --no-audit --no-fund
+                        npm run build
+                    '''
+                }
             }
         }
         stage('Unit and adapter tests') {
@@ -74,6 +87,41 @@ pipeline {
                     tar -czf "artifacts/candle-forge-${commit}.tar.gz" -C artifacts/publish .
                 '''
                 archiveArtifacts artifacts: 'artifacts/*.tar.gz', fingerprint: true
+            }
+        }
+        stage('Deploy web application') {
+            when {
+                allOf {
+                    not { changeRequest() }
+                    expression {
+                        currentBuild.currentResult == 'SUCCESS' &&
+                            (env.BRANCH_NAME == 'develop' ||
+                                ((env.TAG_NAME ?: '') ==~ /^v[0-9]+\.[0-9]+\.[0-9]+$/))
+                    }
+                }
+            }
+            steps {
+                script {
+                    if (env.TAG_NAME) {
+                        // Production releases must refer to a commit on main.
+                        sh '''
+                            set -eu
+                            git fetch origin +refs/heads/main:refs/remotes/origin/main
+                            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+                        '''
+                    }
+                    sh '''
+                        set -eu
+                        dotnet publish src/CandleForge.Api/CandleForge.Api.csproj \
+                            --configuration Release --no-restore --self-contained false \
+                            --output artifacts/api
+                    '''
+                    if (env.TAG_NAME) {
+                        sh 'bash ci/deploy-web.sh production'
+                    } else {
+                        sh 'bash ci/deploy-web.sh staging'
+                    }
+                }
             }
         }
     }
