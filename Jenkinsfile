@@ -126,7 +126,7 @@ pipeline {
                             ls -ld /var/www/candleforge-staging
                             test -w /var/www/candleforge-staging
                         '''
-                        sh 'bash ci/deploy-web.sh staging'
+                        sh 'bash -x ci/deploy-web.sh staging'
                     }
                 }
             }
