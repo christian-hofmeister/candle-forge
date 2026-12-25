@@ -76,5 +76,6 @@ Its Frontend build stage runs `npm ci` and the TypeScript/production build. This
 not run browser tests. After successful verification, Jenkins deploys `develop` to
 staging and version tags on `main` to production; see the [Jenkins guide](jenkins.md).
 The existing release archive still
-contains only the console application. OpenAPI, financial serialization rules, and
+contains only the console application. The API serves its OpenAPI document at
+`/api/openapi/v1.json` through the same development proxy. Financial serialization rules and
 authentication remain separate tasks.

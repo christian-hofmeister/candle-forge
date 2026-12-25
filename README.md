@@ -34,6 +34,8 @@ for configuration, verification, and current scope. Business endpoints and the
 admin features are not implemented yet. A React and TypeScript stub checks API
 connectivity. See [local admin frontend development](docs/admin-development.md)
 for prerequisites, start commands, routing, and frontend build verification.
+The generated OpenAPI document is available at `/api/openapi/v1.json`; see the
+[API host guide](docs/api.md#openapi) for the documented contract and proxy routing.
 
 ## Continuous integration
 
