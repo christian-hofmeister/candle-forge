@@ -39,7 +39,9 @@ for prerequisites, start commands, routing, and frontend build verification.
 
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
 PostgreSQL integration tests, and archives a release package. See the guide for agent
-prerequisites, Multibranch Pipeline setup, and verification. Deployment is a separate step.
+prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
+`develop` deploys the web application to staging; version tags on `main` deploy to
+production. See the guide for the required VPS services, permissions and HTTPS setup.
 
 ## Strategy simulations
 
@@ -395,7 +397,8 @@ dotnet publish src/CandleForge -c Release -r linux-x64 --self-contained true -o 
 Run the published `CandleForge` executable with the arguments above. Supply the connection
 string through a protected environment file or service configuration. Use an unprivileged
 application account, keep PostgreSQL bound to localhost, and verify native Linux runtime
-prerequisites before execution. This repository does not deploy to or change the VPS.
+prerequisites before execution. Console deployment remains manual; Jenkins can deploy
+the separate API and frontend as described in the [Jenkins guide](docs/jenkins.md).
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run

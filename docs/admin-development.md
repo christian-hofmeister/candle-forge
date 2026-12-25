@@ -73,6 +73,8 @@ Use `npm run dev` to verify the full local API workflow.
 
 Jenkins requires Node.js 24.x (at least 24.15.0) and npm 11.x on the build agent's PATH.
 Its Frontend build stage runs `npm ci` and the TypeScript/production build. This does
-not run browser tests or deploy the frontend. The existing release archive still
+not run browser tests. After successful verification, Jenkins deploys `develop` to
+staging and version tags on `main` to production; see the [Jenkins guide](jenkins.md).
+The existing release archive still
 contains only the console application. OpenAPI, financial serialization rules, and
 authentication remain separate tasks.
