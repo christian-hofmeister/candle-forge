@@ -36,6 +36,9 @@ connectivity. See [local admin frontend development](docs/admin-development.md)
 for prerequisites, start commands, routing, and frontend build verification.
 The generated OpenAPI document is available at `/api/openapi/v1.json`; see the
 [API host guide](docs/api.md#openapi) for the documented contract and proxy routing.
+HTTP JSON uses exact decimal strings and explicit UTC instants; the
+[serialization rules](docs/api.md#http-json-serialization-rules) define accepted input,
+precision and output formats. Console configuration files keep their existing format.
 
 ## Continuous integration
 

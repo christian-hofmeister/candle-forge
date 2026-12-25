@@ -1,5 +1,7 @@
+using CandleForge.Api;
+
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddOpenApi();
+builder.Services.AddApiContracts();
 var app = builder.Build();
 
 // Keep documentation under /api so the existing Vite and Nginx proxies serve it.

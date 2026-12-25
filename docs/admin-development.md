@@ -77,5 +77,6 @@ not run browser tests. After successful verification, Jenkins deploys `develop` 
 staging and version tags on `main` to production; see the [Jenkins guide](jenkins.md).
 The existing release archive still
 contains only the console application. The API serves its OpenAPI document at
-`/api/openapi/v1.json` through the same development proxy. Financial serialization rules and
-authentication remain separate tasks.
+`/api/openapi/v1.json` through the same development proxy. The [HTTP JSON contract](api.md#http-json-serialization-rules)
+defines decimal strings and UTC timestamps for future business screens. Authentication
+remains a separate task.

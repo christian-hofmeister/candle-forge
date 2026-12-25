@@ -64,8 +64,68 @@ at `https://candleforge-staging.blackwidow.work/api/openapi/v1.json` and product
 at `https://candleforge.blackwidow.work/api/openapi/v1.json`.
 No interactive documentation UI or additional business endpoints are included.
 Future HTTP endpoints should use typed responses and operation metadata so their
-contracts appear in the generated document. Explicit decimal and UTC serialization
-rules remain a separate task; health currently returns neither type.
+contracts appear in the generated document. Shared schema transformers document
+the decimal and UTC rules below when those types appear in an endpoint contract.
+Health currently returns neither type, so its schema does not contain them.
+
+## HTTP JSON serialization rules
+
+`AddApiContracts` configures the Minimal API JSON options and OpenAPI together.
+These rules apply to JSON request and response bodies, including nullable values
+and nested objects. They do not change console JSON configuration files, provider
+payloads, persistence, route parameters or query-string binding. API DTOs should use
+`decimal` for financial values and `DateTimeOffset` for instants.
+
+### Decimal values
+
+Serialize every `decimal` as a JSON **string**, avoiding JavaScript number precision
+loss. Input must also be a string using invariant notation: optional minus sign,
+integer part without leading zeros (except zero itself), and optional decimal point
+followed by 1 to 28 fractional digits. No whitespace, plus sign, exponent, comma or
+group separator is accepted. Values must fit the .NET decimal range and be exactly
+representable; parsing must never silently round. The maximum absolute value is
+`79228162514264337593543950335`; available fractional precision depends on magnitude.
+Output uses a decimal point, omits trailing fractional zeros and never uses exponent
+notation. Numeric value is preserved; original text formatting/scale is not retained.
+
+Examples: `"1234.5"`, `"0.0000000000000000000000000001"`, `"-42.125"`.
+Bare JSON numbers such as `1234.5` are rejected for decimal properties. Integers such
+as candle counts and interval seconds remain JSON numbers. Nullable decimals use
+JSON `null`, distinct from `"0"`.
+
+OpenAPI describes decimals as `type: string` with a syntax pattern and precision/range
+constraints in the description. Clients must retain them as strings or use decimal
+arithmetic; converting them through JavaScript `Number`/`parseFloat` loses that guarantee.
+
+### UTC instants
+
+Input must use `yyyy-MM-ddTHH:mm:ss`, optional 1 to 7 fractional digits, and a UTC
+suffix of `Z` or `+00:00`. Nonzero offsets, `-00:00`, missing offsets, impossible dates,
+and more than seven fractional digits are rejected. This matches Application's
+requirement for UTC inputs rather than silently accepting a different offset.
+
+Output always uses `yyyy-MM-ddTHH:mm:ss.fffffffZ`, preserving all seven fractional
+digits (100 ns ticks). A server-side `DateTimeOffset` with another offset is converted
+to the equivalent UTC instant for output. If a DTO uses `DateTime`, output requires
+`DateTimeKind.Utc`; local and unspecified values are rejected to avoid server-timezone
+dependencies. Nullable instants use JSON `null`. JavaScript `Date` retains milliseconds
+only, so clients must keep the original string when sub-millisecond precision matters.
+
+OpenAPI describes instants as `type: string`, `format: date-time`, with a pattern
+restricting inputs to the UTC subset. Example body for a future endpoint:
+
+```json
+{
+  "initialCapital": "1000.25",
+  "feeRate": "0.001",
+  "start": "2025-01-01T00:00:00.0000000Z",
+  "end": "2025-02-01T00:00:00.1234567Z"
+}
+```
+
+Invalid JSON body values produce HTTP 400 during Minimal API binding. This is format
+validation only: domain rules such as positive capital and aligned time boundaries
+remain in Application/Domain. No new business endpoint is introduced for these rules.
 
 ## Boundaries and future work
 
