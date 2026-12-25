@@ -119,6 +119,13 @@ pipeline {
                     if (env.TAG_NAME) {
                         sh 'bash ci/deploy-web.sh production'
                     } else {
+                        sh '''
+                            id
+                            hostname
+                            namei -l /var/www/candleforge-staging
+                            ls -ld /var/www/candleforge-staging
+                            test -w /var/www/candleforge-staging
+                        '''
                         sh 'bash ci/deploy-web.sh staging'
                     }
                 }
