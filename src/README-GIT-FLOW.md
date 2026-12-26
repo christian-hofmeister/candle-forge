@@ -9,7 +9,7 @@ This document describes the recommended **Git branch workflow** for the project.
 We use a **simplified GitFlow strategy**:
 
 | Branch | Purpose |
-|---|---|
+| --- | --- |
 | `main` | Production-ready, tagged releases |
 | `develop` | Integration of all completed features, stable development state |
 | `feature/*` | New features, refactorings, or tasks |
@@ -27,9 +27,9 @@ feature --> develop --> release/x.y.z --> main (tag)
                (back) <--- bugfixes      hotfix --> main(tag) & develop
 ```
 
-# 🚀 Feature Branch Flow
+## 🚀 Feature Branch Flow
 
-## 1. Branch off from develop
+### 1. Branch off from develop
 
 ```
 git checkout develop
@@ -37,43 +37,43 @@ git pull
 git checkout -b feature/<kurzer-titel>
 ```
 
-## 2. Develop & commit regularly
+### 2. Develop & commit regularly
 
 ```
 git commit -m "feat: implement xyz"
 git push origin feature/<kurzer-titel>
 ```
 
-## 3. Pull Request (PR) from feature/* → develop
+### 3. Pull Request (PR) from feature/* → develop
 
 - Use PR template
 - Keep PRs small and focused
 - All checks (build, tests, lint, coverage) must pass
 - At least one review required
 
-## 4. Merge-method
+### 4. Merge-method
 
 - ✅ Squash Merge
 
 - PR title = commit message (e.g. feat: add amenity filter)
 
-# 📦 Release Branch Flow
+## 📦 Release Branch Flow
 
-## 1. Create once develop is stable
+### 1. Create once develop is stable
 
 ```git checkout -b release/<version> develop```
 
-## 2. Final adjustments & version bump
+### 2. Final adjustments & version bump
 
 - Changelog, documentation, minor bug fixes
 - No new features!
 
-## 3. PR: release/<version> → main
+### 3. PR: release/<version> → main
 
 - CI must pass
 - Reviewers verify stability
 
-## 4. Tag the release after merging into `main`
+### 4. Tag the release after merging into `main`
 
 Switch to `main` and update it from the remote:
 
@@ -99,7 +99,7 @@ git push origin v0.4.0
 
 The pushed `vX.Y.Z` tag triggers the Jenkins release build and Docker image promotion after verification. See the [Jenkins tag-build setup](docs/workflows/docker-renderer.md#configure-jenkins-tag-builds).
 
-## 5. Back-merge into develop to sync changes
+### 5. Back-merge into develop to sync changes
 
 ```bash
 git checkout develop
@@ -107,7 +107,7 @@ git merge --no-ff main
 git push
 ```
 
-# 🛠️ Hotfix Branch Flow
+## 🛠️ Hotfix Branch Flow
 
 ## 1. Branch off from main
 
@@ -119,7 +119,7 @@ git checkout -b hotfix/<version> main
 
 ## 3. PR: hotfix/<version> → main
 
-- After merge → create tag v<version>
+- After merge → create tag `v<version>`
 
 ```bash
 git tag v<version>
