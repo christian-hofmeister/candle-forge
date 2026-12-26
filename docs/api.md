@@ -2,8 +2,10 @@
 
 `src/CandleForge.Api` is a separate ASP.NET Core executable host targeting the SDK
 and framework configured in `global.json` and `Directory.Build.props`. It currently
-provides only a liveness endpoint. It has no database or provider dependencies and
-does not require database configuration. The console remains a separate entry point.
+provides liveness, OpenAPI and Microsoft authentication/session endpoints. It has no
+database or market-data provider dependencies and does not require database configuration.
+The console remains a separate entry point. See [authentication setup](authentication.md)
+for credentials, administrator approval, HTTPS, cookies and persistent keys.
 
 ## Local execution
 
@@ -54,8 +56,9 @@ curl.exe --fail http://localhost:5080/api/openapi/v1.json
 ```
 
 On Linux use `curl`. The document is available in Development, Staging and Production.
-It describes the current `GET /api/health` operation and its HTTP 200 JSON response,
-including the `status` string property. Health response behavior remains unchanged.
+It describes `GET /api/health` and the authentication/session endpoints. The health
+HTTP 200 JSON response includes the `status` string property; its behavior remains
+unchanged. Protected operations include cookie authentication metadata.
 The documentation endpoint itself is excluded from the generated operations.
 
 The `/api` prefix preserves existing routing: Vite and Nginx forward the document
@@ -129,8 +132,9 @@ remain in Application/Domain. No new business endpoint is introduced for these r
 
 ## Boundaries and future work
 
-Keep this unauthenticated host local until access protection is implemented. No
-business endpoints or authentication are included yet. A React stub now uses the health endpoint; see
+Business endpoints and React login controls are not included yet. The API denies
+administrative access by default; health and OpenAPI are explicitly public. A React
+stub now uses the health endpoint; see
 [local admin frontend development](admin-development.md) for the development proxy
 and commands to run both hosts.
 
@@ -138,6 +142,7 @@ Future endpoints should invoke shared Application use cases rather than duplicat
 console orchestration or simulation rules. Extract reusable libraries when those
 endpoints require them; the initial liveness endpoint does not justify that refactoring.
 Production routing uses Nginx serving the frontend at `/` and forwarding
-`/api/*` to this host without stripping `/api`. HTTPS, trusted forwarded headers,
-authentication, and service configuration must be addressed for future admin features.
+`/api/*` to this host without stripping `/api`. HTTPS, loopback-only trusted forwarded
+headers, authentication configuration and persistent keys are covered in the
+[authentication guide](authentication.md).
 Jenkins web deployment and VPS prerequisites are documented in the [Jenkins guide](jenkins.md).
