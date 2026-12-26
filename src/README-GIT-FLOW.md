@@ -8,13 +8,13 @@ This document describes the recommended **Git branch workflow** for the project.
 
 We use a **simplified GitFlow strategy**:
 
-| Branch        | Purpose                                                         |
-|---------------|-----------------------------------------------------------------|
-| `main`        | Production-ready, tagged releases                               |
-| `develop`     | Integration of all completed features, stable development state |
-| `feature/*`   | New features, refactorings, or tasks                             |
-| `release/*`   | Release preparation (bug fixes, version bump, documentation)    |
-| `hotfix/*`    | Emergency fixes directly from `main` (e.g., production issues)  |
+| Branch | Purpose |
+|---|---|
+| `main` | Production-ready, tagged releases |
+| `develop` | Integration of all completed features, stable development state |
+| `feature/*` | New features, refactorings, or tasks |
+| `release/*` | Release preparation (bug fixes, version bump, documentation) |
+| `hotfix/*` | Emergency fixes directly from `main` (e.g., production issues) |
 
 ---
 
