@@ -77,7 +77,8 @@ The pipeline timeout is 20 minutes. It retains 20 builds and artifacts from 10 b
 ## Local VPS web deployment
 
 The `candle-forge-linux` agent must run on the web VPS. Install `rsync`, `curl`,
-`flock` (util-linux), sudo and the matching ASP.NET Core runtime there. No SSH transfer
+`flock` (util-linux), sudo and the matching ASP.NET Core runtime there. The one-time
+directory setup below also uses `setfacl` from the `acl` package. No SSH transfer
 is used. `ci/deploy-web.sh` uses these fixed destinations:
 
 | Trigger | API directory | Frontend directory | systemd service | API binding |
@@ -85,14 +86,15 @@ is used. `ci/deploy-web.sh` uses these fixed destinations:
 | `develop` | `/opt/candleforge-staging/api` | `/var/www/candleforge-staging` | `candleforge-staging-api.service` | `127.0.0.1:5081` |
 | `v1.0.0` and other version tags on main | `/opt/candleforge/api` | `/var/www/candleforge` | `candleforge-api.service` | `127.0.0.1:5080` |
 
-Provision these directories once, owned by the agent account (assumed `jenkins`):
+Provision these directories once, owned by the agent account (`jenkins-agent` on this VPS):
 
 ```bash
 sudo mkdir -p /opt/candleforge/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
-sudo chown jenkins:jenkins /opt/candleforge /opt/candleforge-staging
-sudo chown -R jenkins:www-data /opt/candleforge/api /opt/candleforge-staging/api \
+sudo chown jenkins-agent:jenkins-agent /opt/candleforge /opt/candleforge-staging
+sudo chown -R jenkins-agent:www-data /opt/candleforge/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
+sudo setfacl -m u:jenkins-agent:--x /var/www
 sudo chmod 755 /opt/candleforge /opt/candleforge-staging \
     /opt/candleforge/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
@@ -134,7 +136,7 @@ Using `visudo`, grant Jenkins passwordless permission only for `systemctl stop` 
 for `/usr/bin/systemctl`, the sudoers entry is:
 
 ```sudoers
-jenkins ALL=(root) NOPASSWD: /usr/bin/systemctl stop candleforge-staging-api.service, /usr/bin/systemctl start candleforge-staging-api.service, /usr/bin/systemctl stop candleforge-api.service, /usr/bin/systemctl start candleforge-api.service
+jenkins-agent ALL=(root) NOPASSWD: /usr/bin/systemctl stop candleforge-staging-api.service, /usr/bin/systemctl start candleforge-staging-api.service, /usr/bin/systemctl stop candleforge-api.service, /usr/bin/systemctl start candleforge-api.service
 ```
 
 Configure Nginx and valid HTTPS certificates before deploying: production serves
@@ -148,7 +150,10 @@ and waits for local health before synchronizing the UI. It then verifies health 
 the frontend through the public HTTPS origin. Files use 644 and directories 755.
 `rsync --delete` removes obsolete build files: keep secrets, logs and manual
 configuration outside both destination directories. There is no migration step;
-the current API only exposes liveness and does not access PostgreSQL.
+the API does not access PostgreSQL. Microsoft authentication requires a protected
+environment file and a persistent writable key directory for each service. Provision
+these and the systemd drop-in before enabling login; see the
+[authentication guide](authentication.md). Jenkins must not sync or remove these files.
 
 An environment-specific filesystem lock serializes deployment across release-tag
 jobs. In-place deployment causes brief downtime and has no automatic rollback.

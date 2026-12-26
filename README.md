@@ -2,7 +2,8 @@
 
 Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL
 and runs reproducible, long-only strategy simulations against stored candles. This is a
-learning project. An admin web interface and real-money trading are outside the current scope.
+learning project. A React admin foundation is available; business screens and real-money
+trading are outside the current scope.
 
 ## Stack and structure
 
@@ -10,7 +11,8 @@ learning project. An admin web interface and real-money trading are outside the 
 - PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
 - Npgsql for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
-- No Azure services or Coinbase credentials are required.
+- Import and simulation need no Azure services or Coinbase credentials. Optional web
+  sign-in uses a Microsoft Entra app registration.
 
 One executable project keeps the initial structure small. `Domain` owns candle validation;
 `Application` owns the import and source/store ports; `Infrastructure` contains HTTP and
@@ -39,6 +41,12 @@ The generated OpenAPI document is available at `/api/openapi/v1.json`; see the
 HTTP JSON uses exact decimal strings and explicit UTC instants; the
 [serialization rules](docs/api.md#http-json-serialization-rules) define accepted input,
 precision and output formats. Console configuration files keep their existing format.
+
+The API supports Microsoft personal-account login, secure cookie sessions, explicit
+administrator approval and CSRF protection. Authentication is disabled until configured;
+protected endpoints remain denied. See [authentication setup](docs/authentication.md)
+for Entra, Nginx, persistent keys and the first staging login. React login controls
+are not implemented yet; health and OpenAPI remain public.
 
 ## Continuous integration
 

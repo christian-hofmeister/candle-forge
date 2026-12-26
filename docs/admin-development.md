@@ -1,8 +1,10 @@
 # Local admin frontend development
 
 The initial React and TypeScript frontend displays API connectivity only. It has no
-authentication, simulation management, or reports yet. Keep both development servers
-local; do not expose this application publicly before access protection is implemented.
+login controls, simulation management, or reports yet. The API implements optional
+Microsoft authentication and denies admin access by default. Keep both development
+servers local; see [authentication setup](authentication.md) for the separate HTTPS
+configuration needed to test login. The health workflow below needs no credentials.
 
 ## Prerequisites
 
@@ -78,5 +80,6 @@ staging and version tags on `main` to production; see the [Jenkins guide](jenkin
 The existing release archive still
 contains only the console application. The API serves its OpenAPI document at
 `/api/openapi/v1.json` through the same development proxy. The [HTTP JSON contract](api.md#http-json-serialization-rules)
-defines decimal strings and UTC timestamps for future business screens. Authentication
-remains a separate task.
+defines decimal strings and UTC timestamps for future business screens. React login
+controls remain a separate task; [API authentication](authentication.md) is implemented
+and requires environment-specific configuration.
