@@ -197,11 +197,11 @@ provider logout and production cookies still require this live staging check.
 ## Local development and credential rotation
 
 Health and OpenAPI work over the existing local HTTP development setup with
-authentication disabled. For interactive login locally, use a trusted HTTPS setup,
-a matching Web redirect URI ending in `/api/signin-oidc`, an HTTPS `PublicOrigin` and
-a persistent absolute key directory outside the source/publish directory. Secure
-cookies are not weakened for HTTP development. Configure credentials using an
-untracked environment file or .NET user secrets; never put them in Vite configuration.
+authentication disabled. The [local Microsoft authentication guide](local-authentication.md)
+configures Vite HTTPS at `https://localhost:5173`, a separate Development registration,
+API User Secrets and a persistent external key directory. This allows complete
+feature-branch login/logout testing without a staging deployment. Secure cookies
+are not weakened for HTTP development; never put credentials in Vite configuration.
 
 Before a client secret expires, create a replacement in the same registration,
 update only the protected environment file, restart the service and verify login.

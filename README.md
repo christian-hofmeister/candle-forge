@@ -48,6 +48,8 @@ protected endpoints remain denied. See [authentication setup](docs/authenticatio
 for Entra, Nginx, persistent keys and the first staging login. The React frontend
 shows sign-in and administrator status and provides Microsoft sign-in and protected
 sign-out controls. Health and OpenAPI remain public.
+For login/logout development without deploying a feature branch, follow the
+[local HTTPS and Microsoft authentication setup](docs/local-authentication.md).
 
 ## Continuous integration
 

@@ -5,7 +5,9 @@ administrator approval, with Microsoft sign-in and sign-out controls. Simulation
 management and report screens are not implemented yet. The API implements optional
 Microsoft authentication and denies admin access by default. Keep both development
 servers local; see [authentication setup](authentication.md) for the separate HTTPS
-configuration needed to test login. The health workflow below needs no credentials.
+configuration needed to test login. To develop login/logout directly in a feature
+branch, follow [local Microsoft authentication](local-authentication.md). The basic
+HTTP health workflow below needs no credentials and assumes HTTPS is not configured.
 
 ## Prerequisites
 
@@ -53,9 +55,11 @@ The proxy configuration is typed in `src/CandleForge.Admin/vite.config.ts`.
 If the API port changes, update its proxy target to match the API binding.
 Never put credentials in frontend configuration or client code.
 
-The development proxy is not a production server. Future Nginx hosting will serve
-built frontend files at `/` and proxy `/api/*` to ASP.NET Core on the same public
-origin. Production Nginx setup and deployment remain separate work.
+Vite can terminate local HTTPS using a trusted development certificate; it overwrites
+forwarded protocol/IP headers before proxying to the API's loopback listener. See the
+[local HTTPS setup](local-authentication.md). The development proxy is not a production
+server. Nginx serves built frontend files at `/` and proxies `/api/*` to ASP.NET Core
+on the same public origin; its setup and deployment remain separate from Vite.
 
 ## Verification and build
 
