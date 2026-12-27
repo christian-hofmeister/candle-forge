@@ -10,7 +10,7 @@ using CandleForge;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
-    Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC");
+    Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC [--provider PROVIDER]");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("       CandleForge report RUN_ID");
@@ -25,12 +25,14 @@ try
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
     var simulate = args[0] == "simulate" && args.Length == 2;
     var report = args[0] == "report" && args.Length == 2;
-    if (!checkDatabase && !simulate && !report && (args[0] != "import" || args.Length != 5))
+    if (!checkDatabase && !simulate && !report && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
-    var request = checkDatabase || simulate || report ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]));
+    var request = checkDatabase || simulate || report ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
     var simulationRequest = simulate ? await SimulationConfiguration.LoadAsync(args[1]) : null;
+    if (request is not null && request.Provider != MarketProviders.Coinbase)
+        throw new ArgumentException("Binance imports are not implemented yet. Use coinbase-advanced for imports.");
     var builder = Host.CreateApplicationBuilder();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")

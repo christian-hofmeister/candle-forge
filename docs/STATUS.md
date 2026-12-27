@@ -5,11 +5,17 @@ Last updated: 2026-12-27
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B01 — explicit provider/instrument contracts**, building on
-the existing PostgreSQL model (V1–V3). Binance support has not started. The detailed
+implementation task is **B02 — import provenance and recovery schema**, building on
+the existing PostgreSQL model (V1–V3). B01 contracts are implemented; Binance transport has not started. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 
 ## Completed
+
+- B01: explicit `coinbase-advanced`/`binance-spot` request identity, provider-specific
+  instrument syntax, persistence and simulation selection, and contextual logs.
+  Legacy CLI and schema-version-1 simulation JSON default to Coinbase. Optional
+  trailing CLI `--provider` and simulation JSON `provider` select an explicit provider.
+  No migration or existing-data changes; Binance transport is deliberately deferred.
 
 - Coinbase range imports with UTC `[start, end)` boundaries, bounded pagination,
   retries, validation/deduplication, idempotent upserts and atomic page/audit commits.
@@ -29,7 +35,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Work in Progress
 
-- No Binance task is implemented or currently recorded as in progress. Start B01 next.
+- B01 is implemented. B02 is next; B03 can proceed independently after B01.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. production has not been been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -49,8 +55,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Known Issues
 
-- `ImportRequest.Provider` is fixed to Coinbase and validates Coinbase product IDs;
-  persistence, logs and simulation selection still depend on this assumption.
+- Binance archive and REST ingestion remain unimplemented; explicit Binance import requests fail before network access.
 - Import audits are not resumable checkpoints. Repeating an interrupted import replays
   the requested range with a new run ID rather than automatically seeking progress.
 - Missing intervals are counted during imports, but historical verification, repair,
@@ -69,21 +74,17 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Build and Test Status
 
-- Last implementation verification (2026-12-27): .NET Release build and **138 unit,
-  adapter and HTTP/authentication tests passed**, excluding `PostgresTests`.
-- Frontend: **14 Node tests passed**; TypeScript check and Vite production build passed.
-- Those checks were run before this documentation-only task; they were not rerun here.
-  Documentation was checked against source/migrations and with `git diff --check`.
-- PostgreSQL integration tests are configured in Jenkins but were not rerun in this
-  session. No live Binance request, benchmark or full-history import has been verified.
-- Local Microsoft UI login/logout/re-login and admin/name display were confirmed by
-  the user. Recheck the latest deployed frontend on staging before closing that scope.
+- B01: Release compilation and 150 unit, adapter and HTTP/authentication tests passed.
+- Added PostgreSQL regression coverage for provider write isolation, provider-aware
+  simulation selection and distinct quote-asset series. Not executed locally because
+  `CANDLE_FORGE_TEST_DATABASE` / Flyway test configuration is unavailable.
+- No live Binance request, benchmark or full-history import has been verified.
+- Frontend unchanged; its previous verification remains 14 Node tests, TypeScript
+  checking and Vite production build passing.
 
 ## Next Steps
 
-1. Review/commit the documentation alignment and use this status at the next session.
-2. Create/associate an issue for B01, agree explicit provider selection/defaults, and
-   implement it with Coinbase compatibility and dataset-isolation regression tests.
-3. Then address B02/B03, delivering provenance/recovery and parser fixtures before a
-   single-archive import slice. Follow dependencies in the [backlog](binance-backlog.md).
-4. Record staging UI verification when performed; do not expand web feature scope.
+1. Implement B02 provenance and recovery schema/ports with migration integration tests.
+2. Implement B03 archive parsing and deterministic timestamp/validation fixtures.
+3. Run PostgreSQL integration tests with the configured disposable database and Flyway.
+4. Keep production frontend verification separate from historical-data work.

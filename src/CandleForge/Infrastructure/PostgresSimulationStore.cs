@@ -43,7 +43,7 @@ public sealed class PostgresSimulationStore(NpgsqlDataSource dataSource) : ISimu
             """, cancellationToken, Guid.NewGuid(), Json(parameters), strategy.Code, strategy.Version))!;
         var runId = Guid.NewGuid();
         var market = request.Market;
-        var providerId = await ScalarAsync(connection, transaction, "SELECT id FROM providers WHERE code = $1", cancellationToken, ImportRequest.Provider)
+        var providerId = await ScalarAsync(connection, transaction, "SELECT id FROM providers WHERE code = $1", cancellationToken, market.Provider)
             ?? throw new InvalidDataException("No imported provider exists. Import market data first.");
         var buildHash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(typeof(SimulationEngine).Assembly.Location, cancellationToken)));
         await ExecuteAsync(connection, transaction, """

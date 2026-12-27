@@ -43,7 +43,7 @@ public sealed class ImportCandles(ICandleSource source, ICandleStore store, Time
             pageCount++;
             logger.LogInformation(
                 "Run {RunId}: {Provider} {Instrument} {IntervalSeconds}s [{Start}, {End}): {Count} candles, {Missing} missing intervals",
-                runId, ImportRequest.Provider, request.Instrument, request.IntervalSeconds, start, end, candles.Length, missing);
+                runId, request.Provider, request.Instrument, request.IntervalSeconds, start, end, candles.Length, missing);
             start = end;
         }
         return new(runId, total, missingTotal, pageCount);

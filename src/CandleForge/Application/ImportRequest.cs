@@ -4,17 +4,28 @@ namespace CandleForge.Application;
 
 public sealed record ImportRequest
 {
-    public const string Provider = "coinbase-advanced";
+    public string Provider { get; }
     public string Instrument { get; }
     public int IntervalSeconds { get; }
     public DateTimeOffset Start { get; }
     public DateTimeOffset End { get; }
 
-    public ImportRequest(string instrument, int intervalSeconds, DateTimeOffset start, DateTimeOffset end)
+    public ImportRequest(
+        string instrument, 
+        int intervalSeconds, 
+        DateTimeOffset start, 
+        DateTimeOffset end, 
+        string provider = MarketProviders.Coinbase )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instrument);
-        if (!Regex.IsMatch(instrument, "^[A-Z0-9]+-[A-Z0-9]+$", RegexOptions.CultureInvariant))
-            throw new ArgumentException("Instrument must be a Coinbase product ID, for example BTC-EUR.");
+        var pattern = provider switch
+        {
+            MarketProviders.Coinbase => @"^[A-Z0-9]+-[A-Z0-9]+\z",
+            MarketProviders.BinanceSpot => @"^[A-Z0-9]{2,}\z",
+            _ => throw new ArgumentException("Unsupported market data provider.", nameof(provider))
+        };
+        if (!Regex.IsMatch(instrument, pattern, RegexOptions.CultureInvariant))
+            throw new ArgumentException("Instrument must match the provider: Coinbase BTC-EUR or Binance Spot BTCUSDT.");
         if (intervalSeconds is not (60 or 300 or 900 or 1800 or 3600 or 7200 or 14400 or 21600 or 86400))
             throw new ArgumentException("Unsupported candle interval.");
         if (start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero || start >= end)
@@ -22,6 +33,7 @@ public sealed record ImportRequest
         if (start.Ticks % (intervalSeconds * TimeSpan.TicksPerSecond) != 0 ||
             end.Ticks % (intervalSeconds * TimeSpan.TicksPerSecond) != 0)
             throw new ArgumentException("Time boundaries must align with the candle interval.");
+        Provider = provider;
         Instrument = instrument;
         IntervalSeconds = intervalSeconds;
         Start = start;
