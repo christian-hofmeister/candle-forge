@@ -6,7 +6,6 @@ using CandleForge.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -119,7 +118,7 @@ public sealed class ApiSerializationTests
     [Fact]
     public async Task ProductionHostRegistersConverters()
     {
-        await using var application = new WebApplicationFactory<Program>();
+        await using var application = new ApiTestApplication();
         using var client = application.CreateClient();
         var options = application.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
         Assert.Equal("\"1.25\"", JsonSerializer.Serialize(1.25m, options));

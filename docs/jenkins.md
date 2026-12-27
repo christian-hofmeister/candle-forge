@@ -58,7 +58,9 @@ must be applied on the Jenkins controller. Consult the official
 
 The pipeline checks out a clean workspace, checks tools, restores dependencies, and
 builds the solution in Release mode, including the API host. A separate Frontend build
-stage installs locked npm dependencies and runs TypeScript checks and the Vite build.
+stage installs locked npm dependencies, runs the frontend's Node tests, and performs
+TypeScript checks and the Vite build. Frontend tests use mocked responses and no live
+identity provider. The full Microsoft browser workflow is verified separately on staging.
 Frontend setup is described in [local admin frontend development](admin-development.md).
 Unit and adapter tests run separately from
 PostgreSQL integration tests. Both produce TRX reports; empty selections, skipped

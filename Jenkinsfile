@@ -52,6 +52,7 @@ pipeline {
                     sh '''
                         set -eu
                         npm ci --no-audit --no-fund
+                        npm test
                         npm run build
                     '''
                 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AuthenticationPanel } from './AuthenticationPanel';
 
 type ApiStatus = 'loading' | 'healthy' | 'error';
 
@@ -43,10 +44,11 @@ export function App() {
   return (
     <main>
       <header>
-        <p className="eyebrow">Local development</p>
+        <p className="eyebrow">Admin workspace</p>
         <h1>Candle Forge</h1>
         <p className="intro">Admin workspace for simulations and reports.</p>
       </header>
+      <AuthenticationPanel />
       <section aria-labelledby="api-heading">
         <h2 id="api-heading">API connection</h2>
         <p role="status" aria-live="polite" className={`status ${status}`}>
@@ -56,7 +58,7 @@ export function App() {
           {status === 'error' && 'Could not reach the API or received an unexpected response.'}
         </p>
         <p>This check confirms the API host responds. It does not check the database or market data provider.</p>
-        {status === 'error' && <p>Start the local API host and try again.</p>}
+        {status === 'error' && <p>Check that the API is available and try again.</p>}
         <button disabled={status === 'loading'} onClick={() => setAttempt(value => value + 1)}>
           {status === 'loading' ? 'Checking…' : 'Check again'}
         </button>

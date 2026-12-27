@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace CandleForge.Tests;
@@ -12,7 +11,7 @@ public sealed class ApiTests
     [InlineData("Production")]
     public async Task OpenApiDescribesHealthResponseInEveryEnvironment(string environment)
     {
-        await using var application = new WebApplicationFactory<Program>()
+        await using var application = new ApiTestApplication()
             .WithWebHostBuilder(builder => builder.UseSetting("environment", environment));
         using var client = application.CreateClient();
 
