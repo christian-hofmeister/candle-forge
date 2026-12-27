@@ -280,10 +280,10 @@ Keep local execution fully supported and minimize operational costs.
 
 | Priority | Milestone | Existing baseline and remaining scope |
 | --- | --- | --- |
-| 1 | PostgreSQL data model | V1–V3 exist; extend provider-aware contracts and import provenance/recovery as needed |
+| 1 | PostgreSQL data model | V1–V4 and provider-aware contracts exist, including source provenance/recovery storage |
 | 2 | Historical Binance archive import | Not implemented; monthly and daily one-minute archives |
 | 3 | Incremental REST API synchronization | Not implemented; Coinbase range imports are not automatic synchronization |
-| 4 | Persistent checkpoints and recovery | Atomic page audits exist; automatic checkpoint seeking/recovery does not |
+| 4 | Persistent checkpoints and recovery | Atomic source-page checkpoints and lifecycle storage exist; archive seeking and automatic recovery remain unimplemented |
 | 5 | Automated data validation | Import-time OHLC, range and duplicate checks exist; persisted-data verification does not |
 | 6 | Automatic gap repair | Not implemented |
 | 7 | Linux deployment and scheduling | Jenkins web deployment exists; unattended market-data jobs do not |

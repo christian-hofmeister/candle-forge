@@ -473,4 +473,16 @@ listing availability, and never infers or converts quote currencies.
 Binance transport is not implemented yet: Binance console imports fail before host
 startup or network access. The Coinbase HTTP adapter also rejects other providers.
 Provider-aware persistence and simulation selection are ready for later Binance
-adapters. No schema migration or modification of existing data is required.
+adapters. B01 required no schema migration or modification of existing data.
+
+### Import provenance and recovery storage (B02)
+
+Run `flyway migrate` to apply the additive V4 migration before using the updated
+application. It records archive URL/content identity, published-checksum availability,
+work lifecycle, source-record offsets and page provenance. Existing candles, audits
+and simulation snapshots are preserved; legacy imports do not acquire inferred checkpoints.
+
+The new Application recovery port commits candles, page audits and progress atomically.
+It does not yet enable Binance downloads or automatic console import resumption.
+See [import recovery](docs/import-recovery.md) for identity, states, restart behavior,
+conflict handling and the distinction between processing progress and verified coverage.
