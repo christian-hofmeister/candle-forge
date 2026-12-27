@@ -17,8 +17,15 @@ h2 { font-size: 1.2rem; margin-top: 0; }
 .indicator { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: #687680; }
 .healthy .indicator { background: #24734a; }
 .error .indicator { background: #b63535; }
-button { font: inherit; font-weight: 600; padding: 10px 18px; color: white; background: #245c48; border: 0; border-radius: 6px; cursor: pointer; }
-button:hover { background: #194633; }
-button:focus-visible { outline: 3px solid #407bba; outline-offset: 3px; }
+button, .button { display: inline-block; font: inherit; font-weight: 600; padding: 10px 18px; color: white; background: #245c48; border: 0; border-radius: 6px; cursor: pointer; text-decoration: none; }
+button:hover, .button:hover { background: #194633; }
+button:focus-visible, .button:focus-visible { outline: 3px solid #407bba; outline-offset: 3px; }
 button:disabled { opacity: 0.6; cursor: wait; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.secondary { color: #245c48; background: #edf3ef; }
+.secondary:hover { background: #dce8df; }
+.access-badge { display: inline-block; padding: 4px 12px; border-radius: 6px; font-size: 0.9rem; font-weight: 650; }
+.approved { color: #195533; background: #e6f4eb; }
+.pending { color: #76500c; background: #fff3d6; }
+.error-message { color: #a32c2c; }
 footer { color: #4e626b; font-size: 0.9rem; margin-top: 28px; }

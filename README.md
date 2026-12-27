@@ -45,8 +45,9 @@ precision and output formats. Console configuration files keep their existing fo
 The API supports Microsoft personal-account login, secure cookie sessions, explicit
 administrator approval and CSRF protection. Authentication is disabled until configured;
 protected endpoints remain denied. See [authentication setup](docs/authentication.md)
-for Entra, Nginx, persistent keys and the first staging login. React login controls
-are not implemented yet; health and OpenAPI remain public.
+for Entra, Nginx, persistent keys and the first staging login. The React frontend
+shows sign-in and administrator status and provides Microsoft sign-in and protected
+sign-out controls. Health and OpenAPI remain public.
 
 ## Continuous integration
 

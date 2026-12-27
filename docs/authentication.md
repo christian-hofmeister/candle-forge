@@ -151,9 +151,9 @@ No CORS configuration is needed because frontend and API share an origin.
 ## First identity approval and staging verification
 
 1. Visit `/api/auth/session`: expect `isAuthenticated: false`.
-2. Navigate to `/api/auth/login` in the same browser and sign in with your personal
-   Microsoft account. The browser returns to the frontend root; React login controls
-   are a separate step, so use the API paths directly for now.
+2. Select **Sign in with Microsoft** in the frontend and sign in with your personal
+   Microsoft account. The browser returns to the frontend root. Direct navigation to
+   `/api/auth/login` also starts the same flow.
 3. Open `/api/auth/session`. It should show `isAuthenticated: true`, `isAdmin: false`
    and your validated `issuer` and `subject`. Confirm you signed in with the intended
    account. This only displays the current caller's identity and grants no admin access.
@@ -161,7 +161,9 @@ No CORS configuration is needed because frontend and API share an origin.
    environment file. Restart the service and revisit session: expect `isAdmin: true`.
    The existing session should survive the restart.
 5. Test another Microsoft account: it may sign in but must show `isAdmin: false`.
-6. To test logout manually, open the browser console on the **same origin**:
+6. Select **Sign out** in the frontend. The frontend obtains a fresh CSRF token and
+   submits a normal POST form to navigate through Microsoft logout. The following
+   browser-console alternative on the **same origin** remains useful for diagnostics:
 
 ```javascript
 const response = await fetch('/api/auth/csrf');

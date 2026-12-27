@@ -1,7 +1,8 @@
 # Local admin frontend development
 
-The initial React and TypeScript frontend displays API connectivity only. It has no
-login controls, simulation management, or reports yet. The API implements optional
+The React and TypeScript frontend displays API connectivity, sign-in status and
+administrator approval, with Microsoft sign-in and sign-out controls. Simulation
+management and report screens are not implemented yet. The API implements optional
 Microsoft authentication and denies admin access by default. Keep both development
 servers local; see [authentication setup](authentication.md) for the separate HTTPS
 configuration needed to test login. The health workflow below needs no credentials.
@@ -63,8 +64,34 @@ origin. Production Nginx setup and deployment remain separate work.
   after ten seconds, and malformed/non-successful API responses also produce an error.
 - Restart the API and select **Check again** to recover without reloading the page.
 - `http://localhost:5173/api/health` returns the API JSON through the proxy.
+- The administrator panel loads `/api/auth/session` independently of the health check.
+  With authentication disabled it shows `You are not signed in.`. Selecting sign-in
+  requires configured authentication and HTTPS; the unconfigured API returns 503.
+- Session/CSRF requests time out after ten seconds. An unavailable or malformed session
+  response shows a retry action rather than treating the caller as an administrator.
+- Session status is checked again on browser focus or page restoration. The **Refresh
+  sign-in status** button also checks for changed administrator approval or session expiry.
+
+On configured HTTPS staging, verify the complete browser workflow:
+
+1. Select **Sign in with Microsoft** and complete login. The browser navigates through
+   `/api/auth/login` and returns to the frontend.
+2. Verify the signed-in name and `Administrator access granted` for an approved account.
+   An unapproved account must show `Administrator access not granted` and retain sign-out.
+3. Select **Sign out**. The frontend fetches a fresh session-bound CSRF token and submits
+   a hidden POST form to `/api/auth/logout`. Microsoft logout returns to the frontend,
+   which should show the anonymous state. No browser-console commands are required.
+4. Verify expired sessions and API failures. If the CSRF request returns 401, the UI
+   returns to the signed-out state; other logout failures allow retry. Controls prevent
+   duplicate logout submissions while a request or browser navigation is in progress.
+
+The frontend displays the API's access decision; authorization remains enforced by
+the server. Microsoft credentials and tokens are never stored in frontend storage.
+
+Run the deterministic frontend tests and build:
 
 ```powershell
+npm --prefix src/CandleForge.Admin test
 npm --prefix src/CandleForge.Admin run build
 ```
 
@@ -74,12 +101,12 @@ can inspect the built files locally on port 4173, but does not provide the API p
 Use `npm run dev` to verify the full local API workflow.
 
 Jenkins requires Node.js 24.x (at least 24.15.0) and npm 11.x on the build agent's PATH.
-Its Frontend build stage runs `npm ci` and the TypeScript/production build. This does
-not run browser tests. After successful verification, Jenkins deploys `develop` to
+Its Frontend build stage runs `npm ci`, the Node test suite and the TypeScript/production
+build. Tests use Node's built-in runner and mocked API responses, not live Microsoft
+services or a browser. After successful verification, Jenkins deploys `develop` to
 staging and version tags on `main` to production; see the [Jenkins guide](jenkins.md).
 The existing release archive still
 contains only the console application. The API serves its OpenAPI document at
 `/api/openapi/v1.json` through the same development proxy. The [HTTP JSON contract](api.md#http-json-serialization-rules)
-defines decimal strings and UTC timestamps for future business screens. React login
-controls remain a separate task; [API authentication](authentication.md) is implemented
-and requires environment-specific configuration.
+defines decimal strings and UTC timestamps for future business screens.
+[API authentication](authentication.md) requires environment-specific configuration.
