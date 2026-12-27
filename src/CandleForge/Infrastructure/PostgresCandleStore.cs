@@ -16,7 +16,7 @@ public sealed class PostgresCandleStore(NpgsqlDataSource dataSource) : ICandleSt
             ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code
             RETURNING id
             """, connection, transaction);
-        provider.Parameters.AddWithValue(ImportRequest.Provider);
+        provider.Parameters.AddWithValue(request.Provider);
         var providerId = (int)(await provider.ExecuteScalarAsync(cancellationToken))!;
 
         await using var run = new NpgsqlCommand("""
@@ -72,4 +72,3 @@ public sealed class PostgresCandleStore(NpgsqlDataSource dataSource) : ICandleSt
         await transaction.CommitAsync(cancellationToken);
     }
 }
-

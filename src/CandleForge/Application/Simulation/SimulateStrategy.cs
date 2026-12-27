@@ -11,8 +11,8 @@ public sealed class SimulateStrategy(ISimulationStore store, TimeProvider timePr
         if (request.Market.End > timeProvider.GetUtcNow())
             throw new ArgumentException("Simulation must use completed candles.");
         var snapshot = await store.StartAsync(request, timeProvider.GetUtcNow(), cancellationToken);
-        logger.LogInformation("Simulation {RunId}: {Instrument} {IntervalSeconds}s [{Start}, {End}), capital {Capital}",
-            snapshot.RunId, request.Market.Instrument, request.Market.IntervalSeconds, request.Market.Start, request.Market.End, request.InitialCapital);
+        logger.LogInformation("Simulation {RunId}: {Provider} {Instrument} {IntervalSeconds}s [{Start}, {End}), capital {Capital}",
+            snapshot.RunId, request.Market.Provider, request.Market.Instrument, request.Market.IntervalSeconds, request.Market.Start, request.Market.End, request.InitialCapital);
         try
         {
             var expected = (request.Market.End - request.Market.Start).Ticks / (request.Market.IntervalSeconds * TimeSpan.TicksPerSecond);

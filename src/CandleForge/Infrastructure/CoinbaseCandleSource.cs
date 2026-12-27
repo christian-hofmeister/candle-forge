@@ -11,6 +11,8 @@ public sealed class CoinbaseCandleSource(HttpClient client, TimeProvider timePro
     public async Task<IReadOnlyList<Candle>> FetchAsync(ImportRequest request, DateTimeOffset start,
         DateTimeOffset end, CancellationToken cancellationToken)
     {
+        if (request.Provider != MarketProviders.Coinbase)
+            throw new ArgumentException("The Coinbase source only supports coinbase-advanced requests. Binance imports are not implemented yet.", nameof(request));
         var granularity = request.IntervalSeconds switch
         {
             60 => "ONE_MINUTE", 300 => "FIVE_MINUTE", 900 => "FIFTEEN_MINUTE", 1800 => "THIRTY_MINUTE",

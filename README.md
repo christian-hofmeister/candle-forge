@@ -451,3 +451,26 @@ verified provider price. Disk capacity is therefore not a permanent limit on the
 - [Coinbase public candles](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-candles)
 - [PostgreSQL releases](https://www.postgresql.org/docs/release/)
 - [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
+
+### Explicit market data providers (B01)
+
+Import requests and simulation configurations identify their provider explicitly:
+`coinbase-advanced` or `binance-spot`. Omitting the provider retains the legacy
+Coinbase behavior, including existing schema-version-1 simulation JSON files.
+
+The console accepts an optional trailing provider selection:
+
+```sh
+dotnet run --project src/CandleForge -- import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z --provider coinbase-advanced
+```
+
+Simulation JSON accepts an optional `provider` property. For Binance datasets, use
+`"provider": "binance-spot"` and an instrument such as `"BTCUSDT"`. Provider codes
+and instruments are case-sensitive. Coinbase uses separated product IDs (`BTC-EUR`);
+Binance uses alphanumeric symbols (`BTCUSDT`). Validation checks syntax, not exchange
+listing availability, and never infers or converts quote currencies.
+
+Binance transport is not implemented yet: Binance console imports fail before host
+startup or network access. The Coinbase HTTP adapter also rejects other providers.
+Provider-aware persistence and simulation selection are ready for later Binance
+adapters. No schema migration or modification of existing data is required.

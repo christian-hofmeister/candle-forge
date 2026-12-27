@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: proposed implementation tasks; none of B01–B11 is implemented yet.
+Status: B01 implemented; B02–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,11 +22,11 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B01 is the next implementation task. B03 can be developed independently of the schema
+B02 is the next implementation task; B01 contracts are implemented. B03 can be developed independently of the schema
 work once the contracts are agreed. Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
-## B01 — Make provider and instrument identity explicit
+## B01 — Make provider and instrument identity explicit (implemented)
 
 Remove the Coinbase-only assumption at the relevant use-case boundaries without
 introducing a generic provider framework or restructuring projects speculatively.

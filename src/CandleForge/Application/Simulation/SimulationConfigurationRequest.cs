@@ -6,6 +6,7 @@ public sealed record SimulationConfigurationRequest
 {
     public int SchemaVersion { get; init; } = 1;
     public string? StrategyVersion { get; init; }
+    public string Provider { get; init; } = MarketProviders.Coinbase;
     public required string Instrument { get; init; }
     public required int IntervalSeconds { get; init; }
     public required DateTimeOffset Start { get; init; }
@@ -40,7 +41,7 @@ public sealed record SimulationConfigurationRequest
                     CooldownAfterStopLossBars),
             _ => throw new ArgumentException("Unknown strategy or incompatible strategy parameters.")
         };
-        var request = new SimulationRequest(new(Instrument, IntervalSeconds, Start, End),
+        var request = new SimulationRequest(new(Instrument, IntervalSeconds, Start, End, Provider),
             InitialCapital, parameters,
             FeeRate, SlippageRate);
         request.Validate();
@@ -49,4 +50,3 @@ public sealed record SimulationConfigurationRequest
         return request;
     }
 }
-
