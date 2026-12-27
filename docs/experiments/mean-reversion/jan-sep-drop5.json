@@ -1,0 +1,16 @@
+{
+  "strategy": "mean-reversion",
+  "instrument": "BTC-EUR",
+  "intervalSeconds": 3600,
+  "start": "2025-01-01T00:00:00Z",
+  "end": "2025-10-01T00:00:00Z",
+  "initialCapital": 10000,
+  "lookbackBars": 24,
+  "dropPercent": 5,
+  "holdingBars": 24,
+  "allocationPercent": 20,
+  "takeProfitPercent": 2,
+  "stopLossPercent": 4,
+  "feeRate": 0.001,
+  "slippageRate": 0.001
+}

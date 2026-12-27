@@ -1,0 +1,12 @@
+{
+  "instrument": "BTC-EUR",
+  "intervalSeconds": 3600,
+  "start": "2025-01-01T00:00:00Z",
+  "end": "2025-02-01T00:00:00Z",
+  "initialCapital": 10000,
+  "lookbackBars": 24,
+  "holdingBars": 24,
+  "allocationPercent": 20,
+  "feeRate": 0.001,
+  "slippageRate": 0.001
+}

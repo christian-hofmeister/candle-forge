@@ -1,8 +1,9 @@
 # Candle Forge
 
-Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL.
-This is a learning project. Strategy simulations, decision records, result analysis and
-an admin web interface are future work.
+Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL
+and runs reproducible, long-only strategy simulations against stored candles. This is a
+learning project. A React admin foundation is available; business screens and real-money
+trading are outside the current scope.
 
 ## Stack and structure
 
@@ -10,12 +11,141 @@ an admin web interface are future work.
 - PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
 - Npgsql for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
-- No Azure services or Coinbase credentials are required.
+- Import and simulation need no Azure services or Coinbase credentials. Optional web
+  sign-in uses a Microsoft Entra app registration.
 
 One executable project keeps the initial structure small. `Domain` owns candle validation;
 `Application` owns the import and source/store ports; `Infrastructure` contains HTTP and
 PostgreSQL adapters. `Program.cs` is the composition root. Future entry points should
 invoke the application use case.
+
+The planned browser workflow and shared architecture are described in the
+[admin frontend plan](docs/admin-frontend.md). This is future work; the console remains
+the current entry point.
+
+Shared import, simulation configuration and report contracts are documented in
+[Application contracts](docs/application-contracts.md). Simulation JSON supports an optional
+`schemaVersion` (currently 1) and `strategyVersion` to reject unintended strategy changes.
+
+## API host
+
+A separate ASP.NET Core host provides a local liveness endpoint at
+`http://localhost:5080/api/health`. Run it with
+`dotnet run --project src/CandleForge.Api`. See the [API host guide](docs/api.md)
+for configuration, verification, and current scope. Business endpoints and the
+admin features are not implemented yet. A React and TypeScript stub checks API
+connectivity. See [local admin frontend development](docs/admin-development.md)
+for prerequisites, start commands, routing, and frontend build verification.
+The generated OpenAPI document is available at `/api/openapi/v1.json`; see the
+[API host guide](docs/api.md#openapi) for the documented contract and proxy routing.
+HTTP JSON uses exact decimal strings and explicit UTC instants; the
+[serialization rules](docs/api.md#http-json-serialization-rules) define accepted input,
+precision and output formats. Console configuration files keep their existing format.
+
+The API supports Microsoft personal-account login, secure cookie sessions, explicit
+administrator approval and CSRF protection. Authentication is disabled until configured;
+protected endpoints remain denied. See [authentication setup](docs/authentication.md)
+for Entra, Nginx, persistent keys and the first staging login. React login controls
+are not implemented yet; health and OpenAPI remain public.
+
+## Continuous integration
+
+The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
+PostgreSQL integration tests, and archives a release package. See the guide for agent
+prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
+`develop` deploys the web application to staging; version tags on `main` deploy to
+production. See the guide for the required VPS services, permissions and HTTPS setup.
+
+## Strategy simulations
+
+Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
+Mean-reversion variants: [5% and 4% thresholds, H1 and Q3 results](docs/experiments/2025-mean-reversion.md).
+ETH threshold experiments: [reported results for 6%, 5%, 4% and 3%](docs/experiments/eth-mean-reversion.md).
+BTC interval comparison: [hourly versus 15-minute candles with a 24-hour lookback](docs/experiments/2025-btc-intervals.md).
+
+Apply Flyway V3, then run a simulation with a separate allocation of capital:
+
+```powershell
+flyway migrate
+flyway validate
+dotnet run --project src/CandleForge -- simulate simulation.example.json
+```
+
+The example uses the January 2025 BTC-EUR hourly candles, EUR 10,000 initial capital,
+a 24-candle breakout lookback, a 24-candle holding period, and a strategy-selected budget
+of 20% of available cash per entry. Fees and slippage are explicit assumptions. No live
+trading takes place. Each run retains its own market-data snapshot, decisions, simulated
+orders/fills, equity curve and results. Complete time ranges are required; data gaps fail
+the run. See [simulation rules, schema, queries and indexes](docs/simulations.md) before
+interpreting results or changing assumptions. Existing data is not migrated automatically
+by the application; run Flyway before using this command.
+
+Read an existing completed simulation without running it again:
+
+```powershell
+dotnet run --project src/CandleForge -- report 63d1061c-5fbf-4caa-8879-8077611b62de
+```
+
+Replace the UUID with your run ID. The report lists closed trades, decision reasons,
+holding periods, entry/exit fees and net profit, followed by remaining open positions,
+win rate, portfolio drawdown and a buy-and-hold comparison.
+The report also includes gross MFE/MAE per closed trade and open lot from its saved candle
+snapshot, with exit-candle boundary handling documented in the simulation guide.
+No new migration is required; existing V3 simulations are supported. See [trade report semantics](docs/simulations.md#trade-report).
+
+Reports also compare a fixed 20% buy-and-hold allocation with 80% uninvested cash,
+alongside the existing 100% benchmark. Both buy once at the first eligible open after
+warm-up using the recorded entry fees and slippage, with no rebalancing or cash interest.
+Both show maximum close-to-close drawdown from the saved candle snapshot, starting
+with initial capital as the peak and excluding warm-up candles. Final valuations do not
+deduct hypothetical exit costs. Re-run `report RUN_ID` for existing completed runs;
+no new simulation or migration is needed.
+
+To test profit/loss exits at candle close instead of only a fixed holding period:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.exit-rules.example.json
+```
+
+The example selects breakout v2 with 2% estimated net take profit, 2% estimated net stop
+loss, and a 24-candle maximum holding period. Execution still occurs at the next open,
+so targets are not guaranteed fill prices. Existing files without target parameters keep
+breakout v1 behavior. See [exit-rule definitions](docs/simulations.md#close-time-exit-rules-breakout-v2).
+
+To test one bounded averaging-down entry, use breakout v3:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.scale-in.example.json
+```
+
+The example buys once more at a 2% estimated net loss using 20% of remaining cash. Both
+entries share a 2% profit target, a 4% loss limit and a 24-candle limit from the first buy.
+These are experiment settings; additional exposure can increase losses. Reports group the
+entries into one position phase and retain separate lot details. No migration is required.
+
+To compare an entry after a decline instead of a breakout:
+
+```powershell
+dotnet run --project src/CandleForge -- simulate simulation.mean-reversion.example.json
+```
+
+`mean-reversion v1` buys after a close-to-close drop of at least 5% over 24 candles. The
+example retains the v2 stop-4 comparison's 20% allocation, 2% profit target, 4% stop,
+24-candle maximum holding, 0.1% fee and 0.1% slippage, with no scale-ins. The threshold
+is an experiment hypothesis. Existing files without `strategy` continue using breakout.
+See [mean-reversion semantics](docs/simulations.md#mean-reversion-v1).
+
+To test a pause after an executed stop-loss exit, add
+`"cooldownAfterStopLossBars": 24` to a mean-reversion configuration. This selects
+mean-reversion v2; omitting it or setting it to zero retains v1 behavior. Negative
+values and nonzero cooldowns for breakout are rejected. At a one-hour interval,
+24 bars means 24 hours; at 15 minutes use 96 bars for the same duration.
+The pause starts at the executed stop-loss sell that closes the position, not at
+the signal. A new buy may execute exactly at the end of the pause, based on the
+preceding completed candle. Take-profit and maximum-holding exits do not start a
+pause. Decisions suppressed by the pause are recorded as `StopLossCooldownActive`.
+The setting is retained in the run configuration and existing reports support v2;
+no migration is required. Use a separate configuration file to compare with v1.
 
 ## Setup and first import
 
@@ -143,6 +273,12 @@ SELECT pg_size_pretty(pg_total_relation_size('candles'));
 ```bash
 dotnet test CandleForge.slnx
 ```
+
+Simulation unit tests additionally cover no look-ahead, next-open fills, strategy-selected
+budgets, fee-inclusive affordability, rejected short sales, end-of-data cancellation,
+mark-to-market equity, drawdown, deterministic replay, cancellation and missing data.
+The PostgreSQL simulation test checks V3, snapshot independence from imported corrections,
+configuration reuse, complete order/fill/decision persistence and atomic result rollback.
 
 Unit tests do not call live Coinbase APIs. They cover boundaries, pagination, missing
 intervals, ordering, duplicates, unfinished candles, replay after failure, decimal parsing
@@ -274,7 +410,8 @@ dotnet publish src/CandleForge -c Release -r linux-x64 --self-contained true -o 
 Run the published `CandleForge` executable with the arguments above. Supply the connection
 string through a protected environment file or service configuration. Use an unprivileged
 application account, keep PostgreSQL bound to localhost, and verify native Linux runtime
-prerequisites before execution. This repository does not deploy to or change the VPS.
+prerequisites before execution. Console deployment remains manual; Jenkins can deploy
+the separate API and frontend as described in the [Jenkins guide](docs/jenkins.md).
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run
