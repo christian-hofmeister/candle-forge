@@ -1,7 +1,8 @@
 # Application contracts
 
 The console and future admin host share the contracts in `CandleForge.Application`.
-The HTTP host currently exposes health and OpenAPI only. These types do not imply business routes, background job acceptance,
+The HTTP host currently exposes health, OpenAPI and authentication/session endpoints.
+These types do not imply business routes, background job acceptance,
 or an HTTP error format. Existing use cases execute until completion or failure.
 The examples below describe the existing console/Application configuration format.
 Future HTTP JSON bodies follow the [API serialization rules](api.md#http-json-serialization-rules):

@@ -5,6 +5,16 @@ and runs reproducible, long-only strategy simulations against stored candles. Th
 learning project. A React admin foundation is available; business screens and real-money
 trading are outside the current scope.
 
+## Current development direction
+
+The next phase prioritizes reliable historical market data infrastructure, adding
+Binance Spot beside the existing Coinbase importer. Binance archive import, automatic
+synchronization, checkpoint recovery, verification, repair and scheduling are planned,
+not implemented. Existing simulations, reports and web authentication are retained.
+
+See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
+[prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
+
 ## Stack and structure
 
 - .NET 11 (stable), pinned by `global.json`; install the .NET 11 SDK to develop.
@@ -14,14 +24,15 @@ trading are outside the current scope.
 - Import and simulation need no Azure services or Coinbase credentials. Optional web
   sign-in uses a Microsoft Entra app registration.
 
-One executable project keeps the initial structure small. `Domain` owns candle validation;
-`Application` owns the import and source/store ports; `Infrastructure` contains HTTP and
-PostgreSQL adapters. `Program.cs` is the composition root. Future entry points should
-invoke the application use case.
+The console project currently contains the `Domain`, `Application` and `Infrastructure`
+namespaces: market/simulation rules, use cases/ports, and HTTP/PostgreSQL adapters.
+The separate API host composes web/authentication concerns; React has separate build
+tooling. Hosts own their configuration and composition roots. Future business endpoints
+should reuse Application use cases, extracting libraries when the host boundary needs them.
 
 The planned browser workflow and shared architecture are described in the
-[admin frontend plan](docs/admin-frontend.md). This is future work; the console remains
-the current entry point.
+[admin frontend plan](docs/admin-frontend.md). Authentication is implemented; business
+screens remain future work and the console is the entry point for imports/simulations.
 
 Shared import, simulation configuration and report contracts are documented in
 [Application contracts](docs/application-contracts.md). Simulation JSON supports an optional

@@ -4,9 +4,58 @@
 
 Candle Forge is a .NET application for importing historical market data and evaluating simulated trading strategies.
 
-The initial scope is a console application that imports and persists historical candle data. Strategy simulations, result analysis, and an admin web interface are future extensions. Implement the current task before adding future capabilities.
+The repository already includes a Coinbase historical candle importer, persisted strategy simulations and reports, and an ASP.NET Core API with a React authentication foundation. Preserve these capabilities and their existing data contracts.
 
-Use the .NET SDK and target framework configured in the repository. PostgreSQL is the intended database. Follow existing repository decisions and keep dependencies minimal.
+The current development phase focuses on reliable historical market data infrastructure: Binance Spot archive imports, incremental synchronization, recovery, validation, repair, scheduling, and data quality reporting. Follow milestones 1–8 in docs/ROADMAP.md. Treat additional strategy, research, and admin business-screen capabilities as later extensions, and implement only the current task.
+
+Use the .NET SDK and target framework configured in the repository. PostgreSQL is the existing database. Follow existing repository decisions and keep dependencies minimal.
+
+## Project Roadmap
+
+Read docs/ROADMAP.md before planning new features or
+making architectural decisions.
+
+Respect the current development phase and prioritize
+reliable historical market data infrastructure.
+
+Treat future milestones as long-term project goals.
+Avoid implementing future capabilities prematurely.
+
+## Project Status and Session Continuity
+
+Maintain docs/STATUS.md as the current project status
+and handover document between development sessions.
+
+### At the beginning of each session
+
+- Read docs/STATUS.md and docs/ROADMAP.md.
+- Review relevant existing code and recent changes.
+- Identify the current development milestone.
+- Resume from the last documented state when applicable.
+
+### After completing a development task
+
+- Update docs/STATUS.md to reflect the actual implementation.
+- Document completed features and significant changes.
+- Record relevant architectural decisions.
+- Update the current milestone and remaining tasks.
+- Document known issues, blockers, and technical debt.
+- Record build and test results.
+- Identify the next recommended development step.
+- Update the last modified date.
+
+### Maintenance rules
+
+- Create docs/STATUS.md if it does not exist.
+- Keep the document concise, accurate, and up to date.
+- Remove obsolete information.
+- Never mark unfinished or unverified work as completed.
+- Keep long-term goals in docs/ROADMAP.md.
+- Keep permanent development rules in AGENTS.md.
+- Use Git history for detailed change tracking.
+
+Updating docs/STATUS.md is part of the Definition of Done
+for every development task that changes the project state.
 
 ## Language and Documentation
 
