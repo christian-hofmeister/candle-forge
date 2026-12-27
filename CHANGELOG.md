@@ -3,6 +3,14 @@
 Notable changes to Candle Forge are recorded here. Entries describe application
 releases; strategy versions and API document versions are tracked separately.
 
+## [Unreleased]
+
+### Fixed
+
+- Reuse Jenkins HTTPS checkout credentials for the production release's `main`
+  ancestry check, preventing an unauthenticated `git fetch` from blocking deployment.
+  Fetch full history when the workspace is shallow.
+
 ## [0.1.0] - Unreleased
 
 Initial release, currently being prepared on `release/0.1.0`. Replace `Unreleased`
