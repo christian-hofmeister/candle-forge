@@ -103,12 +103,26 @@ pipeline {
             steps {
                 script {
                     if (env.TAG_NAME) {
-                        // Production releases must refer to a commit on main.
-                        sh '''
-                            set -eu
-                            git fetch origin +refs/heads/main:refs/remotes/origin/main
-                            git merge-base --is-ancestor HEAD refs/remotes/origin/main
-                        '''
+                        // checkout scm does not retain its credentials for later shell commands.
+                        def checkoutCredentialsId = scm.userRemoteConfigs[0].credentialsId
+                        if (!checkoutCredentialsId) {
+                            error('Release verification requires the HTTPS checkout credentials configured in Branch Sources.')
+                        }
+                        withCredentials([gitUsernamePassword(
+                            credentialsId: checkoutCredentialsId,
+                            gitToolName: scm.gitTool ?: 'Default'
+                        )]) {
+                            sh '''
+                                set -eu
+                                export GIT_TERMINAL_PROMPT=0
+                                if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+                                    git fetch --unshallow origin +refs/heads/main:refs/remotes/origin/main
+                                else
+                                    git fetch origin +refs/heads/main:refs/remotes/origin/main
+                                fi
+                                git merge-base --is-ancestor HEAD refs/remotes/origin/main
+                            '''
+                        }
                     }
                     sh '''
                         set -eu

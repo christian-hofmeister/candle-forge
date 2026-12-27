@@ -28,7 +28,11 @@ pull requests with repository credentials or Docker access.
 1. Install Pipeline, Git, MSTest (for TRX test results), and the branch-source plugin
    matching the repository host.
 2. Create a Multibranch Pipeline and configure the repository and its checkout
-   credentials using Jenkins credentials storage.
+   credentials using Jenkins credentials storage. Use a Username/Password credential
+   for this HTTPS repository (GitHub username or `x-access-token`, with the PAT as
+   password). The production ancestry check reuses that credential through the Git
+   plugin's `gitUsernamePassword` binding; `checkout scm` does not expose credentials
+   to later shell commands. Keep the Git and Credentials Binding plugins installed.
 3. Enable branch and pull-request discovery as supported by the branch-source plugin.
    Configure its strategy to avoid duplicate builds for branches with pull requests.
 4. Set the script path to `Jenkinsfile`.
@@ -37,6 +41,13 @@ pull requests with repository credentials or Docker access.
 6. Verify that a push to a discovered branch and a pull-request update trigger builds.
 7. Enable tag discovery and a build strategy that builds release tags; branch discovery
    alone does not ensure Jenkins builds tags. Protect release tags and `main` in GitHub.
+
+For production, Jenkins fetches `main` with the checkout credentials and verifies
+that the tag's commit is in its history. Shallow workspaces are unshallowed for this
+check. Credentials are scoped to this fetch and never embedded in the remote URL.
+An existing tag uses the Jenkinsfile at its tagged commit: changing `develop` or
+`main` does not update that tag's pipeline. Release pipeline fixes in a new patch
+tag rather than moving an existing release tag.
 
 The Jenkinsfile alone does not install plugins or configure webhooks. Those settings
 must be applied on the Jenkins controller. Consult the official
