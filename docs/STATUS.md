@@ -99,7 +99,8 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - Recovery test password regression (2026-12-28): Release build and all 169
   non-PostgreSQL tests passed. All seven PostgreSQL integration tests passed without
   skips against a disposable PostgreSQL 19.0 container after Flyway migrate/validate.
-  The container and its temporary storage were removed. Jenkins rerun remains pending.
+  The container and its temporary storage were removed. The operator confirmed that
+  the Jenkins rerun is green, including the PostgreSQL integration tests.
 
 - Deployment migration change: API Release publish includes V1–V4 and Flyway config;
   169 non-PostgreSQL .NET tests passed. Eleven mocked Bash deployment scenarios passed
