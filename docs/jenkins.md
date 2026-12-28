@@ -4,7 +4,8 @@ The root `Jenkinsfile` builds and tests every discovered branch or pull request 
 archives a framework-dependent console release package. After successful verification,
 `develop` deploys the API and frontend to staging. Release tags matching `vMAJOR.MINOR.PATCH`
 (for example `v1.0.0`) deploy to production only if their commit is on `origin/main`.
-Other branches and pull requests do not deploy. Deployment does not run database migrations.
+Other branches and pull requests do not deploy. Both deployment targets run Flyway
+`migrate` and `validate` before installing and starting the new API version.
 
 ## Agent prerequisites
 
@@ -41,6 +42,9 @@ pull requests with repository credentials or Docker access.
 6. Verify that a push to a discovered branch and a pull-request update trigger builds.
 7. Enable tag discovery and a build strategy that builds release tags; branch discovery
    alone does not ensure Jenkins builds tags. Protect release tags and `main` in GitHub.
+8. Configure the two deployment Flyway **Secret file** credentials described below.
+   Their bindings are scoped to the deployment stage, after branch/tag eligibility and
+   production ancestry verification. Ordinary branch and PR builds do not bind them.
 
 For production, Jenkins fetches `main` with the checkout credentials and verifies
 that the tag's commit is in its history. Shallow workspaces are unshallowed for this
@@ -65,6 +69,10 @@ Frontend setup is described in [local admin frontend development](admin-developm
 Unit and adapter tests run separately from
 PostgreSQL integration tests. Both produce TRX reports; empty selections, skipped
 tests, and failed tests fail CI.
+
+A separate deployment-script test stage runs `bash ci/test-deploy-web.sh`. Temporary
+fixtures and mocked tools verify staging/production ordering, migration and validation
+failures, credential isolation and preflight checks without touching live services.
 
 Integration tests use a fresh `postgres:19.0` container with a random password, an
 automatically assigned loopback port, and disposable storage. No `.env` file or Jenkins
@@ -158,20 +166,81 @@ Configure Nginx and valid HTTPS certificates before deploying: production serves
 Proxy `/api/*` to the corresponding loopback port without stripping `/api`.
 This pipeline does not install Nginx configuration, certificates or systemd units.
 
-Deployment publishes the API, stops its service, synchronizes its files, starts it
-and waits for local health before synchronizing the UI. It then verifies health and
+### Deployment database credentials
+
+In Jenkins credentials storage, add these **Secret file** credentials, accessible to
+the deployment job:
+
+| Environment | Credential ID | File contents |
+| --- | --- | --- |
+| Staging | `candleforge-staging-flyway` | Flyway `.conf` for the staging database |
+| Production | `candleforge-production-flyway` | Flyway `.conf` for the production database |
+
+For example, upload a UTF-8 file named `flyway-staging.conf` containing:
+
+```properties
+flyway.url=jdbc:postgresql://127.0.0.1:5434/candleforge_staging
+flyway.user=candleforge
+flyway.password=REPLACE_WITH_STAGING_DATABASE_PASSWORD
+flyway.schemas=public
+flyway.defaultSchema=public
+```
+
+Use the actual VPS database address, port, user and password. Production must use its
+own database configuration, for example `candleforge` instead of `candleforge_staging`.
+The databases and roles must already exist, and the migration role needs DDL privileges
+for the target schema. Match `schemas` and `defaultSchema` to the existing
+`flyway_schema_history`; do not create a second migration history for an existing database.
+
+Keep the connection keys in the shown `flyway.key=value` format. Jenkins binds the
+uploaded file as `FLYWAY_DEPLOY_CONFIG`; no secret configuration is committed,
+copied into the API directory or archived. Do not reuse the API's systemd authentication
+environment file or its Npgsql connection string as a Flyway configuration file.
+The Credentials Binding plugin's [file binding](https://www.jenkins.io/doc/pipeline/steps/credentials-binding/)
+is used at workspace scope without changing into a browsable subdirectory.
+
+Preflight checks require the bound file and explicit URL/user/password keys before
+stopping the service. Inherited `FLYWAY_*` environment settings are cleared only in the
+migration subprocess: stale test-database settings must not override deployment credentials.
+Flyway normally gives environment variables precedence over configuration files;
+see [configuration precedence](https://documentation.red-gate.com/flyway/reference/configuration-precedence).
+
+### Deployment order and failure handling
+
+The API publish output includes `flyway.conf` and `database/migrations` from the same
+checkout as the API binaries. With the environment's deployment lock held, deployment:
+
+1. Stops the target API service.
+2. Runs Flyway `migrate` and then `validate` against the bound database configuration
+   using the published artifact's migration directory.
+3. Synchronizes the new API files and starts its service only if both commands succeed.
+4. Waits for local API health before synchronizing the UI.
+
+Flyway is pinned to the latest version in that artifact; automatic baselining remains
+disabled. Missing migration files fail preflight; missing migration locations fail Flyway.
+Migration and validation output is suppressed because driver diagnostics can contain
+connection details. Jenkins reports the failed action and target without credentials.
+For diagnosis, run Flyway with the same artifact/configuration in a protected operator
+session; do not print the credential file in Jenkins logs.
+
+Deployment then verifies health and
 the frontend through the public HTTPS origin. Files use 644 and directories 755.
 `rsync --delete` removes obsolete build files: keep secrets, logs and manual
-configuration outside both destination directories. There is no migration step;
-the API does not access PostgreSQL. Microsoft authentication requires a protected
+configuration outside both destination directories. Microsoft authentication requires a protected
 environment file and a persistent writable key directory for each service. Provision
 these and the systemd drop-in before enabling login; see the
 [authentication guide](authentication.md). Jenkins must not sync or remove these files.
 
 An environment-specific filesystem lock serializes deployment across release-tag
 jobs. In-place deployment causes brief downtime and has no automatic rollback.
-If synchronization or startup fails, inspect the service and redeploy a known-good
-revision. A failed API health check prevents the frontend deployment. A failed public
+If migration or validation fails, the build fails, the API remains stopped, and neither
+API nor frontend files are synchronized. Do not automatically restart the previous
+version: earlier migrations may already have committed. Inspect the database state and
+resolve the failure before retrying. Migrations should be rehearsed on staging, with
+an appropriate database backup available before production changes.
+If synchronization or startup fails, inspect the service and database compatibility
+before redeploying a known-good revision. Database migrations are not automatically undone.
+A failed API health check prevents the frontend deployment. A failed public
 check fails the build but does not undo files already deployed. No Nginx reload is needed.
 
 ## Verification
@@ -181,3 +250,5 @@ and check that all stages pass, both test suites appear, and the release package
 downloadable. Confirm that a failing test or migration produces a failed build and
 that the disposable database is removed after failure or cancellation. Controller
 configuration and these live checks cannot be verified from the repository alone.
+Verify both deployment credential bindings and a successful V4 deployment on staging
+before releasing a new production tag. Older release tags retain their original pipeline.

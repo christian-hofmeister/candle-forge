@@ -1,0 +1,107 @@
+# Import source provenance and recovery
+
+B02 adds storage contracts and migration V4 for the upcoming archive importer.
+It does not add a Binance downloader, parser, console import or automatic restart loop.
+Apply `flyway migrate` before running the updated application. V1–V3 remain unchanged.
+
+## Identity and provenance
+
+`import_sources` identifies an immutable archive revision by its canonical absolute
+HTTP(S) origin URL and SHA-256 digest of the downloaded archive bytes. A URL alone
+does not identify a revision. The downloader in B04 must compute that digest and
+validate published checksums before passing metadata to the recovery store.
+
+The source retains its first observation time and explicit checksum availability:
+
+- `Published`: a published SHA-256 value was supplied and matches the content identity.
+- `Unavailable`: no published value was supplied; the locally computed content digest
+  still identifies the revision. This does not claim independent integrity verification.
+
+The store validates metadata consistency; it does not download bytes or verify them.
+Checksum metadata is immutable for a registered URL/content pair. Re-registering the
+same pair with different availability or checksum metadata fails explicitly rather
+than rewriting provenance. A later policy for enriching unavailable metadata can be
+introduced separately if needed.
+
+An import work item reuses `import_runs.id`. Its identity is provider, instrument,
+interval, exclusive UTC requested range `[start, end)` and source revision. Registering
+the same identity returns the existing work item, including its state and checkpoint.
+A changed digest at the same URL creates separate work with a zero checkpoint. A
+different range or series also creates separate work. The old work remains inspectable.
+
+Legacy runs have a null `source_id`; legacy pages have null source offsets. V4 never
+infers provenance or resumable progress from old audits, candles or timestamps.
+Existing simulation configurations, runs and snapshots remain unchanged.
+
+## States and revision checks
+
+| From | To | Meaning |
+| --- | --- | --- |
+| Pending | Running | Begin processing |
+| Running | Running | Explicitly reclaim interrupted work, retaining committed progress |
+| Running | Failed | Record a short error code, retaining committed progress |
+| Running | Cancelled | Record graceful cancellation, retaining committed progress |
+| Failed / Cancelled | Running | Retry from committed progress and clear the error code |
+| Running | Completed | Commit a final source page atomically |
+
+Completed work is terminal. Completion is not available as a standalone state update.
+Every transition or page commit requires the caller's expected revision, locks the
+work row and increments its revision. Stale callers must reload. Reclaiming Running
+work invalidates the previous caller's revision; B06 must provide the orchestration
+and shared per-series locking policy before unattended execution. Revision checks
+protect one work item, not competing work items for different sources or ranges.
+
+## Checkpoint and atomic writes
+
+`next_source_row` is a zero-based **data-record offset in the immutable source**.
+It counts consumed source data records, including records filtered outside the requested
+range or deduplicated by the parser; it is not the number of inserted candles, a CSV
+byte offset or the latest candle timestamp. Structural records such as headers do not
+count. B03 must retain this interpretation when producing validated pages.
+
+`IImportRecoveryStore.CommitPageAsync` is the only Application operation that advances
+the offset. In one PostgreSQL transaction it:
+
+1. Locks the work item and checks Running state, revision and starting source offset.
+2. Checks aligned UTC page boundaries, consecutive page ranges, ordered unique candles
+   and reconciliation of candle/missing-interval counts.
+3. Persists candles and the page audit, including `[source_row_start, source_row_end)`.
+4. Advances the offset/revision and optionally marks the final page Completed.
+
+Pages begin at the requested start, continue at the last committed page end, and the
+final page ends at the requested end. A non-final page must consume source records
+and end before that boundary so the work cannot become stuck without a final page.
+A final page may consume zero records, for example to audit an empty remaining range.
+The caller must validate source exhaustion before submitting a final page.
+
+Failure or cancellation before commit rolls back data, page provenance and progress.
+If the commit succeeds but its acknowledgement is lost, reload the work item. Do not
+blindly replay the old revision: it is rejected. Reopen the same source revision,
+skip exactly the committed data-record count and continue with the reloaded revision.
+Never reuse an offset for changed bytes. The storage contract cannot validate parser
+offsets against an archive; that is the parser/importer's responsibility.
+
+Identical existing candle values can be associated with another source audit.
+Conflicting values abort the source page without overwrite or checkpoint advancement;
+explicit audited correction belongs to B09. Legacy Coinbase imports retain their
+existing upsert behavior and cannot write pages into source-backed recovery runs.
+
+The B02 implementation shares the existing per-candle write path. B05 still needs
+bounded bulk writes, representative throughput/memory measurement and batch recovery
+verification at archive scale. No new standalone checkpoint setter is provided.
+
+## Processing is not verified coverage
+
+`Completed` means the caller finished processing the requested source work. Missing
+intervals remain visible in page audits. Neither a checkpoint nor Completed establishes
+complete or valid historical coverage. Historical verification remains B08; recovery
+never fills gaps with invented candles.
+
+## Verification
+
+Unit tests cover source metadata, lifecycle transitions, offsets and page validation.
+PostgreSQL tests use Flyway against disposable schemas and cover fresh migration,
+V1/V3 upgrades, retained simulation snapshots, concurrent registration/commit attempts,
+rollback after data/audit writes, cancellation, stale revisions, changed source content,
+conflicting candles and completion with a documented missing interval. Use the existing
+README test configuration (`CANDLE_FORGE_TEST_DATABASE` plus `FLYWAY_*`) to run them.

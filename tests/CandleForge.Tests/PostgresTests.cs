@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CandleForge.Tests;
 
-public sealed class PostgresTests
+public sealed partial class PostgresTests
 {
     [PostgresFact]
     public async Task ProviderAndQuoteAssetIsolation()

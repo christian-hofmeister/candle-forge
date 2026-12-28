@@ -429,8 +429,12 @@ the separate API and frontend as described in the [Jenkins guide](docs/jenkins.m
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run
-`flyway migrate` from the release directory before starting the application. In Jenkins,
-stop the deployment if migration or validation fails. Flyway is a deployment dependency;
+`flyway migrate` from the release directory before starting the console application.
+The Jenkins web deployment runs `migrate` and `validate` automatically before installing
+and starting the new API version on staging and production. Configure the two environment
+credentials as described in the [Jenkins deployment guide](docs/jenkins.md#deployment-database-credentials).
+Migration or validation failure stops deployment and leaves the API stopped.
+Flyway is a deployment dependency;
 the console importer does not launch Java or Flyway during normal execution.
 
 With approximately 32 GB free disk and 3.8 GiB available RAM reported initially, begin
@@ -473,4 +477,16 @@ listing availability, and never infers or converts quote currencies.
 Binance transport is not implemented yet: Binance console imports fail before host
 startup or network access. The Coinbase HTTP adapter also rejects other providers.
 Provider-aware persistence and simulation selection are ready for later Binance
-adapters. No schema migration or modification of existing data is required.
+adapters. B01 required no schema migration or modification of existing data.
+
+### Import provenance and recovery storage (B02)
+
+Run `flyway migrate` to apply the additive V4 migration before using the updated
+application. It records archive URL/content identity, published-checksum availability,
+work lifecycle, source-record offsets and page provenance. Existing candles, audits
+and simulation snapshots are preserved; legacy imports do not acquire inferred checkpoints.
+
+The new Application recovery port commits candles, page audits and progress atomically.
+It does not yet enable Binance downloads or automatic console import resumption.
+See [import recovery](docs/import-recovery.md) for identity, states, restart behavior,
+conflict handling and the distinction between processing progress and verified coverage.

@@ -48,6 +48,7 @@ try
     });
     builder.Services.AddSingleton<PostgresCandleStore>();
     builder.Services.AddSingleton<ICandleStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresCandleStore>());
+    builder.Services.AddSingleton<IImportRecoveryStore, PostgresImportRecoveryStore>();
     builder.Services.AddTransient<ImportCandles>();
     builder.Services.AddSingleton<ISimulationStore, PostgresSimulationStore>();
     builder.Services.AddTransient<SimulateStrategy>();

@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01 implemented; B02–B11 remain proposed implementation tasks.
+Status: B01–B02 implemented; B03–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B02 is the next implementation task; B01 contracts are implemented. B03 can be developed independently of the schema
-work once the contracts are agreed. Keep each task reviewable and defer optimization
+B03 is the next implementation task; B01 contracts and B02 recovery storage are implemented.
+See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
 ## B01 — Make provider and instrument identity explicit (implemented)
@@ -44,7 +44,7 @@ Acceptance criteria:
   Coinbase and Binance quote currencies are not treated as equivalent, and that
   historical runs/configurations retain their original meaning.
 
-## B02 — Persist source provenance and recovery state
+## B02 — Persist source provenance and recovery state (implemented)
 
 Review V1–V3 and add only the migration(s) and Application ports needed by the first
 resumable import slice. Do not edit migrations already applied to existing databases.
