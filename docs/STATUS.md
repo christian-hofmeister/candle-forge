@@ -5,12 +5,17 @@ Last updated: 2026-12-28
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B03 — streaming archive parser and timestamp conversion**.
-B01 contracts and B02 provenance/recovery storage (V1–V4) are implemented; Binance
-transport has not started. The detailed
+implementation task is **B04 — archive download, integrity and source identity**.
+B01 contracts, B02 provenance/recovery storage (V1–V4) and B03 streaming parsing are
+implemented; Binance transport has not started. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 
 ## Completed
+
+- B03: bounded local ZIP/CSV parsing with explicit milliseconds/microseconds, exact
+  invariant decimals, one-minute validation, deterministic duplicate handling,
+  cancellation and ZIP length/CRC checks. Source batches count filtered/duplicate
+  records without persisting progress. See [parser contract](binance-archive-parser.md).
 
 - Fixed all three recovery PostgreSQL tests to retain the original test connection
   string when creating schema-specific data sources. Npgsql's exposed data-source
@@ -52,7 +57,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - Deployment code is complete; provision `candleforge-staging-flyway` and
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
-- Start B03 next for historical-data work; storage alone does not provide an archive import workflow.
+- Start B04 next for historical-data work; storage and parsing alone do not provide an archive import workflow.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -72,6 +77,9 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   not inserted candles. Completed processing can retain missing intervals. Metadata is
   immutable; availability changes for identical content fail explicitly. Revision checks
   protect individual work items; shared per-series writer locking remains B06.
+- B03 requires a seekable single-entry ZIP (no ZIP64), bounded directory/record sizes
+  and explicit UTC completion cutoff. It emits source batches, not persistence time
+  pages; B05/B06 must derive consecutive ranges, missing counts and resume handling.
 - Preserve existing simulation/report/auth capabilities, but defer new strategies,
   research and admin business screens until the current data phase is complete.
 
@@ -79,7 +87,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 - Binance archive and REST ingestion remain unimplemented; explicit Binance import requests fail before network access.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
-  a requested range under a new run ID; archive seeking/orchestration remains B03/B06.
+  a requested range under a new run ID; archive seeking/orchestration remains B06.
 - Missing intervals are counted during imports, but historical verification, repair,
   series-wide coverage/freshness reports and scheduled synchronization are absent.
 - No Binance download/checksum-verification adapter or shared protection against
@@ -95,6 +103,12 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B03 (2026-12-28): Release build and all 219 .NET tests passed without skips,
+  including 43 deterministic parser tests, 169 existing non-PostgreSQL tests and
+  seven PostgreSQL integration tests. Flyway migrate/validate succeeded against a
+  disposable PostgreSQL 19.0 container; the container and temporary storage were
+  removed. No live Binance request or full-history benchmark was performed.
 
 - Recovery test password regression (2026-12-28): Release build and all 169
   non-PostgreSQL tests passed. All seven PostgreSQL integration tests passed without
@@ -120,6 +134,6 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 ## Next Steps
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Implement B03 archive parsing and deterministic timestamp/validation fixtures.
-3. Implement B04 download/integrity and B05 bounded bulk writes using the recovery contract.
+2. Implement B04 archive download/integrity with bounded temporary storage and adapter tests.
+3. Implement B05 bounded bulk writes using the recovery and parser batch contracts.
 4. Then deliver the B06 resumable archive import and shared per-series writer protection.

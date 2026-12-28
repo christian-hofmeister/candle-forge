@@ -490,3 +490,20 @@ The new Application recovery port commits candles, page audits and progress atom
 It does not yet enable Binance downloads or automatic console import resumption.
 See [import recovery](docs/import-recovery.md) for identity, states, restart behavior,
 conflict handling and the distinction between processing progress and verified coverage.
+
+### Streaming Binance archive parser (B03)
+
+`BinanceArchiveParser` reads local, seekable single-CSV ZIP archives in bounded
+batches. It validates one-minute Spot records, explicit milliseconds/microseconds,
+exact decimal values, ordering, duplicates and ZIP length/CRC. Batches retain
+source-record offsets, including filtered records, without writing checkpoints.
+
+Run the local deterministic fixtures with:
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~BinanceArchiveParserTests
+```
+
+See [parser inputs, limits and recovery semantics](docs/binance-archive-parser.md).
+No additional configuration or migration is required. Binance CLI imports remain
+unavailable until the downloader and import orchestration are implemented (B04–B06).
