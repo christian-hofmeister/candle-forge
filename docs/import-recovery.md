@@ -57,7 +57,8 @@ protect one work item, not competing work items for different sources or ranges.
 It counts consumed source data records, including records filtered outside the requested
 range or deduplicated by the parser; it is not the number of inserted candles, a CSV
 byte offset or the latest candle timestamp. Structural records such as headers do not
-count. B03 must retain this interpretation when producing validated pages.
+count. The [B03 parser](binance-archive-parser.md) retains this interpretation in
+source batches; B05/B06 must map those batches to validated persistence time pages.
 
 `IImportRecoveryStore.CommitPageAsync` is the only Application operation that advances
 the offset. In one PostgreSQL transaction it:

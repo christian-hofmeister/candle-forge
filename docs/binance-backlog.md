@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B02 implemented; B03–B11 remain proposed implementation tasks.
+Status: B01–B03 implemented; B04–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,7 +22,7 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B03 is the next implementation task; B01 contracts and B02 recovery storage are implemented.
+B04 is the next implementation task; B01 contracts, B02 recovery storage and B03 parsing are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -60,10 +60,15 @@ Acceptance criteria:
 - Migrations preserve existing candles, import audit records and simulations. PostgreSQL
   integration tests cover a fresh schema and upgrades from the existing migrations.
 
-## B03 — Parse archive candles with bounded memory
+## B03 — Parse archive candles with bounded memory (implemented)
 
 Implement the Binance archive adapter using deterministic local ZIP/CSV fixtures.
 Provider transport models and field meanings remain separate from Domain candles.
+
+Implemented by `BinanceArchiveParser` with explicit timestamp units, bounded source
+batches, exact decimal parsing, record validation and ZIP length/CRC checks. See
+[parser contract and limitations](binance-archive-parser.md). Parser batches retain
+B02 source offsets; mapping them to persistence time pages remains B05/B06.
 
 Acceptance criteria:
 
