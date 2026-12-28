@@ -70,6 +70,11 @@ pipeline {
                 '''
             }
         }
+        stage('Deployment script tests') {
+            steps {
+                sh 'bash ci/test-deploy-web.sh'
+            }
+        }
         stage('PostgreSQL integration tests') {
             // Run integration tests against a PostgreSQL database
             steps {
@@ -131,17 +136,15 @@ pipeline {
                             --configuration Release --no-restore --self-contained false \
                             --output artifacts/api
                     '''
-                    if (env.TAG_NAME) {
-                        sh 'bash ci/deploy-web.sh production'
-                    } else {
-                        sh '''
-                            id
-                            hostname
-                            namei -l /var/www/candleforge-staging
-                            ls -ld /var/www/candleforge-staging
-                            test -w /var/www/candleforge-staging
-                        '''
-                        sh 'bash -x ci/deploy-web.sh staging'
+                    def deploymentEnvironment = env.TAG_NAME ? 'production' : 'staging'
+                    withCredentials([file(
+                        credentialsId: "candleforge-${deploymentEnvironment}-flyway",
+                        variable: 'FLYWAY_DEPLOY_CONFIG'
+                    )]) {
+                        // Keep secrets in the bound file; never interpolate its contents into shell commands.
+                        withEnv(["DEPLOYMENT_ENVIRONMENT=${deploymentEnvironment}"]) {
+                            sh 'bash ci/deploy-web.sh "$DEPLOYMENT_ENVIRONMENT"'
+                        }
                     }
                 }
             }

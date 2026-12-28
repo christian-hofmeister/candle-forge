@@ -1,6 +1,6 @@
 # Candle Forge – Project Status
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Current Milestone
 
@@ -12,6 +12,15 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Completed
 
+- Fixed all three recovery PostgreSQL tests to retain the original test connection
+  string when creating schema-specific data sources. Npgsql's exposed data-source
+  connection string omits the password by default and must not be reused for this.
+
+- Jenkins web deployment now packages API migrations and runs Flyway migrate/validate
+  under the target deployment lock after stopping the API and before copying/starting
+  the new version. Separate staging/production Secret file credentials supply database
+  settings. Flyway failure leaves the service stopped and prevents API/UI file changes.
+  See [Jenkins setup](jenkins.md#deployment-database-credentials).
 - B02: additive V4 source URL/content identity and checksum availability, source-backed
   work lifecycle, revision checks and source-record checkpoints. Application recovery
   port and PostgreSQL adapter commit candles, page provenance and progress atomically.
@@ -40,7 +49,10 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Work in Progress
 
-- No task currently in progress. Start B03 next; storage alone does not provide an archive import workflow.
+- Deployment code is complete; provision `candleforge-staging-flyway` and
+  `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
+  staging deployment before releasing a new production tag. This has not been run on the VPS.
+- Start B03 next for historical-data work; storage alone does not provide an archive import workflow.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -79,11 +91,22 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   attempting full one-minute multi-instrument history on the 4-vCPU/8-GB VPS.
 - Legacy Coinbase upserts overwrite stored candle values. Source-backed writes reject
   conflicts; audited corrections remain B09. B05 must add bulk writes and measurements.
-- Web deployment uses in-place synchronization with brief downtime and no automatic
-  rollback; it neither runs database migrations nor schedules market-data jobs.
+- Web deployment uses in-place synchronization with migration downtime and no automatic
+  application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
 
+- Recovery test password regression (2026-12-28): Release build and all 169
+  non-PostgreSQL tests passed. All seven PostgreSQL integration tests passed without
+  skips against a disposable PostgreSQL 19.0 container after Flyway migrate/validate.
+  The container and its temporary storage were removed. Jenkins rerun remains pending.
+
+- Deployment migration change: API Release publish includes V1–V4 and Flyway config;
+  169 non-PostgreSQL .NET tests passed. Eleven mocked Bash deployment scenarios passed
+  for staging/production, failure ordering, credential isolation and missing inputs.
+  Real Flyway migrate/validate applied V1–V4 from the published API artifact against a
+  disposable PostgreSQL 19 container; temporary credentials/container were removed.
+  Jenkins controller syntax/runtime and live VPS deployments remain unverified.
 - B02 verification: Release compilation and 169 unit, adapter and HTTP/authentication
   tests passed. Seven PostgreSQL tests passed against a disposable PostgreSQL 19 container
   using Flyway, including B01 isolation, fresh migration, V1/V3 upgrades with retained
@@ -95,7 +118,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Next Steps
 
-1. Implement B03 archive parsing and deterministic timestamp/validation fixtures.
-2. Implement B04 download/integrity and B05 bounded bulk writes using the recovery contract.
-3. Then deliver the B06 resumable archive import and shared per-series writer protection.
-4. Keep production frontend verification separate from historical-data work.
+1. Provision the documented deployment credentials and verify the migration stage on staging.
+2. Implement B03 archive parsing and deterministic timestamp/validation fixtures.
+3. Implement B04 download/integrity and B05 bounded bulk writes using the recovery contract.
+4. Then deliver the B06 resumable archive import and shared per-series writer protection.

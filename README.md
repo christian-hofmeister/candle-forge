@@ -429,8 +429,12 @@ the separate API and frontend as described in the [Jenkins guide](docs/jenkins.m
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run
-`flyway migrate` from the release directory before starting the application. In Jenkins,
-stop the deployment if migration or validation fails. Flyway is a deployment dependency;
+`flyway migrate` from the release directory before starting the console application.
+The Jenkins web deployment runs `migrate` and `validate` automatically before installing
+and starting the new API version on staging and production. Configure the two environment
+credentials as described in the [Jenkins deployment guide](docs/jenkins.md#deployment-database-credentials).
+Migration or validation failure stops deployment and leaves the API stopped.
+Flyway is a deployment dependency;
 the console importer does not launch Java or Flyway during normal execution.
 
 With approximately 32 GB free disk and 3.8 GiB available RAM reported initially, begin

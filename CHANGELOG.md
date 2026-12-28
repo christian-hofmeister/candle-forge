@@ -7,6 +7,8 @@ releases; strategy versions and API document versions are tracked separately.
 
 ### Added
 
+- Automatic Flyway migration and validation before staging/production API deployment,
+  with environment-specific Jenkins secret-file credentials and deployment failure tests.
 - Optional local HTTPS through Vite, Development API launch settings and User Secrets
   support for Microsoft login/logout testing directly in feature branches.
 - Microsoft sign-in and CSRF-protected sign-out controls in the React frontend,

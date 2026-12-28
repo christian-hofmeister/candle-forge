@@ -16,11 +16,12 @@ public sealed partial class PostgresTests
     public async Task SourceIdentityStateTransitionsAndAtomicRecovery()
     {
         var schema = "test_" + Guid.NewGuid().ToString("N");
-        await using var admin = NpgsqlDataSource.Create(Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!);
+        var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
         try
         {
             await MigrateAsync(schema);
-            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(admin.ConnectionString) { SearchPath = schema }.ConnectionString);
+            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString);
             var store = new PostgresImportRecoveryStore(dataSource, TimeProvider.System);
             var market = RecoveryMarket;
             var pending = await store.GetOrCreateAsync(market, RecoverySource, default);
@@ -117,11 +118,12 @@ public sealed partial class PostgresTests
     public async Task SourceConflictDoesNotOverwriteCandlesOrAdvanceCheckpoint()
     {
         var schema = "test_" + Guid.NewGuid().ToString("N");
-        await using var admin = NpgsqlDataSource.Create(Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!);
+        var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
         try
         {
             await MigrateAsync(schema);
-            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(admin.ConnectionString) { SearchPath = schema }.ConnectionString);
+            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString);
             var store = new PostgresImportRecoveryStore(dataSource, TimeProvider.System);
             var market = RecoveryMarket;
             var work = await store.GetOrCreateAsync(market, RecoverySource, default);
@@ -154,11 +156,12 @@ public sealed partial class PostgresTests
     public async Task V4UpgradePreservesV3AuditsAndSimulationSnapshots()
     {
         var schema = "test_" + Guid.NewGuid().ToString("N");
-        await using var admin = NpgsqlDataSource.Create(Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!);
+        var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
         try
         {
             await MigrateAsync(schema, "3");
-            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(admin.ConnectionString) { SearchPath = schema }.ConnectionString);
+            await using var dataSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString);
             await using (var seed = dataSource.CreateCommand("""
                 INSERT INTO providers(code) VALUES ('coinbase-advanced');
                 INSERT INTO candles(provider_id,instrument,interval_seconds,open_time,open,high,low,close,volume)
