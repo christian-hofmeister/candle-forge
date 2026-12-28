@@ -22,7 +22,8 @@ They do not establish that the unattended historical-data pipeline described bel
 See [current implementation status](STATUS.md) for completed and unverified work.
 
 Use Binance Spot as the next target provider for the historical-data infrastructure.
-Binance support is planned, not implemented. Add it alongside Coinbase; do not relabel
+Binance parser and archive-download adapters exist; the runnable import workflow is
+not implemented yet. Add it alongside Coinbase; do not relabel
 existing candles, change historical simulation provenance or silently replace legacy
 command behavior. Instruments, quote assets and datasets remain provider-specific.
 
@@ -281,7 +282,7 @@ Keep local execution fully supported and minimize operational costs.
 | Priority | Milestone | Existing baseline and remaining scope |
 | --- | --- | --- |
 | 1 | PostgreSQL data model | V1–V4 and provider-aware contracts exist, including source provenance/recovery storage |
-| 2 | Historical Binance archive import | Not implemented; monthly and daily one-minute archives |
+| 2 | Historical Binance archive import | Parser and monthly/daily download adapters exist; bulk persistence and resumable import remain pending |
 | 3 | Incremental REST API synchronization | Not implemented; Coinbase range imports are not automatic synchronization |
 | 4 | Persistent checkpoints and recovery | Atomic source-page checkpoints and lifecycle storage exist; archive seeking and automatic recovery remain unimplemented |
 | 5 | Automated data validation | Import-time OHLC, range and duplicate checks exist; persisted-data verification does not |

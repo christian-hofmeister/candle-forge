@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B03 implemented; B04–B11 remain proposed implementation tasks.
+Status: B01–B04 implemented; B05–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,7 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B04 is the next implementation task; B01 contracts, B02 recovery storage and B03 parsing are implemented.
+B05 is the next implementation task; B01 contracts, B02 recovery storage, B03 parsing
+and B04 archive downloads are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -81,7 +82,13 @@ Acceptance criteria:
 - Truncated CSV, corrupt ZIP, conflicting duplicates and invalid values produce a
   contextual failure and cannot silently advance successful progress.
 
-## B04 — Download and identify monthly/daily archives
+## B04 — Download and identify monthly/daily archives (implemented)
+
+Implemented by the monthly/daily planner and `IArchiveDownloader` adapter with
+streaming SHA-256 downloads, strict-by-default published checksums, bounded
+temporary leases and cancellable retries. See [download contracts and settings](binance-archive-downloads.md).
+404 outcomes never establish confirmed lack of trading history; authoritative
+listing-history discovery is not part of this adapter. CLI orchestration remains B06.
 
 Acceptance criteria:
 

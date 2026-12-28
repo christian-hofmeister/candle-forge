@@ -474,10 +474,10 @@ and instruments are case-sensitive. Coinbase uses separated product IDs (`BTC-EU
 Binance uses alphanumeric symbols (`BTCUSDT`). Validation checks syntax, not exchange
 listing availability, and never infers or converts quote currencies.
 
-Binance transport is not implemented yet: Binance console imports fail before host
-startup or network access. The Coinbase HTTP adapter also rejects other providers.
-Provider-aware persistence and simulation selection are ready for later Binance
-adapters. B01 required no schema migration or modification of existing data.
+Binance console imports remain unavailable and fail before host startup or network
+access. Local parser and archive-download adapters exist (B03/B04); persistence and
+resumable orchestration remain B05/B06. The Coinbase HTTP adapter rejects other
+providers. B01 required no schema migration or modification of existing data.
 
 ### Import provenance and recovery storage (B02)
 
@@ -506,4 +506,26 @@ dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName
 
 See [parser inputs, limits and recovery semantics](docs/binance-archive-parser.md).
 No additional configuration or migration is required. Binance CLI imports remain
-unavailable until the downloader and import orchestration are implemented (B04–B06).
+unavailable until bulk persistence and import orchestration are implemented (B05–B06).
+
+### Binance archive downloads (B04)
+
+`BinanceArchivePlanner` selects monthly history and a daily tail from a configurable
+instrument and UTC range. `IArchiveDownloader` streams canonical Binance archive URLs
+to bounded temporary storage, verifies adjacent published SHA-256 checksums and returns
+read-only, seekable artifacts compatible with B03. Callers must dispose artifacts.
+Missing files remain unresolved availability outcomes and never prove candle coverage.
+
+Console-host settings bind to `BinanceArchives` and validate at startup. Defaults
+require a published checksum, allow 256 MiB per archive / 512 MiB per-process storage,
+and use four attempts with bounded retries and a two-minute attempt timeout. Set an
+absolute `BinanceArchives__TemporaryDirectory` when a service needs a dedicated path.
+No additional dependency or migration is required; these registrations do not activate
+a Binance import command.
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~BinanceArchiveDownloadTests
+```
+
+See [archive planning, integrity policy and cleanup](docs/binance-archive-downloads.md)
+for publication windows, checksum unavailability opt-in, ownership and all settings.

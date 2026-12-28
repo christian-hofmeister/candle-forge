@@ -5,12 +5,19 @@ Last updated: 2026-12-28
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B04 — archive download, integrity and source identity**.
-B01 contracts, B02 provenance/recovery storage (V1–V4) and B03 streaming parsing are
-implemented; Binance transport has not started. The detailed
+implementation task is **B05 — bounded bulk writes and atomic checkpoints**.
+B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
+B04 archive planning/downloads are implemented; the Binance import command is pending. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 
 ## Completed
+
+- B04: deterministic monthly/daily request planning, streamed downloads with SHA-256
+  source identity and strict-by-default published-checksum verification. Typed options,
+  a shared per-process temporary budget, disposable read-only artifacts, bounded
+  cancellable retries and explicit missing/unpublished outcomes are implemented.
+  Artifacts reuse B03 container checks before handoff; no database/CLI import was added.
+  See [download policy and configuration](binance-archive-downloads.md).
 
 - B03: bounded local ZIP/CSV parsing with explicit milliseconds/microseconds, exact
   invariant decimals, one-minute validation, deterministic duplicate handling,
@@ -57,7 +64,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - Deployment code is complete; provision `candleforge-staging-flyway` and
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
-- Start B04 next for historical-data work; storage and parsing alone do not provide an archive import workflow.
+- Start B05 next for historical-data work; downloading/parsing/storage contracts alone do not provide an archive import workflow.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -80,18 +87,25 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - B03 requires a seekable single-entry ZIP (no ZIP64), bounded directory/record sizes
   and explicit UTC completion cutoff. It emits source batches, not persistence time
   pages; B05/B06 must derive consecutive ranges, missing counts and resume handling.
+- B04 prefers monthly files after the first-Monday publication day has elapsed and
+  daily files otherwise, with disjoint selected ranges. Download limits reserve a
+  full per-file allowance until artifact disposal; there is no cache reuse. Missing
+  published checksums fail by default; opt-in unavailable metadata never claims
+  independent verification. HTTP 404 never proves absence of trading history.
 - Preserve existing simulation/report/auth capabilities, but defer new strategies,
   research and admin business screens until the current data phase is complete.
 
 ## Known Issues
 
-- Binance archive and REST ingestion remain unimplemented; explicit Binance import requests fail before network access.
+- Binance archive import orchestration and REST ingestion remain unimplemented;
+  explicit Binance CLI import requests fail before network access.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
   a requested range under a new run ID; archive seeking/orchestration remains B06.
 - Missing intervals are counted during imports, but historical verification, repair,
   series-wide coverage/freshness reports and scheduled synchronization are absent.
-- No Binance download/checksum-verification adapter or shared protection against
-  overlapping market-data writers exists yet. Provenance storage does not verify bytes.
+- Shared protection against overlapping market-data writers remains B06. B04 storage
+  limits are per-process; separate processes need separate directory/budget provisioning.
+  No authoritative listing-history discovery or machine-wide temporary-storage quota exists.
 
 ## Technical Debt
 
@@ -103,6 +117,13 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B04 (2026-12-28): Release build and all 266 .NET tests passed without skips,
+  including 47 new deterministic HTTP/planning/storage tests, all 219 existing tests
+  and seven PostgreSQL integration tests within that existing set. Flyway migrate
+  and validate succeeded against a disposable PostgreSQL 19.0 container; the container
+  and temporary storage were removed. Download-to-parser handoff used local fixtures;
+  no live Binance request, full-history import or throughput benchmark was run.
 
 - B03 (2026-12-28): Release build and all 219 .NET tests passed without skips,
   including 43 deterministic parser tests, 169 existing non-PostgreSQL tests and
@@ -134,6 +155,6 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 ## Next Steps
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Implement B04 archive download/integrity with bounded temporary storage and adapter tests.
-3. Implement B05 bounded bulk writes using the recovery and parser batch contracts.
-4. Then deliver the B06 resumable archive import and shared per-series writer protection.
+2. Implement B05 bounded bulk writes using the recovery and parser batch contracts.
+3. Then deliver the B06 resumable archive import and shared per-series writer protection.
+4. Verify a bounded end-to-end archive import before any full-history ingestion.
