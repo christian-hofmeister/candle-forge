@@ -13,9 +13,14 @@ public sealed class BinanceArchiveParser
     private static readonly DateTimeOffset MicrosecondBoundary = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const string Header = "open_time,open,high,low,close,volume,close_time,quote_volume,count,taker_buy_volume,taker_buy_quote_volume,ignore";
 
-    public async IAsyncEnumerable<ArchiveCandleBatch> ParseAsync(Stream archiveStream, string source,
-        ImportRequest request, BinanceArchiveTimestampUnit timestampUnit, DateTimeOffset completedThrough,
-        int batchSize = 1000, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<ArchiveCandleBatch> ParseAsync(
+        Stream archiveStream, 
+        string source,
+        ImportRequest request, 
+        BinanceArchiveTimestampUnit timestampUnit, 
+        DateTimeOffset completedThrough,
+        int batchSize = 1000, 
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentNullException.ThrowIfNull(archiveStream);
