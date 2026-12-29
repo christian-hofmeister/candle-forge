@@ -3,8 +3,11 @@ namespace CandleForge.Application;
 public enum ImportWorkState { Pending, Running, Failed, Cancelled, Completed }
 
 public sealed record ImportWork(Guid RunId, ImportRequest Market, ImportSource Source,
-    ImportWorkState State, long NextSourceRow, long Revision, DateTimeOffset UpdatedAt, string? ErrorCode)
+    ImportWorkState State, long NextSourceRow, long Revision, DateTimeOffset UpdatedAt, string? ErrorCode,
+    DateTimeOffset? LastPageEnd = null)
 {
+    public DateTimeOffset NextPageStart => LastPageEnd ?? Market.Start;
+
     public void ValidateTransition(ImportWorkState target, string? errorCode)
     {
         var allowed = target switch

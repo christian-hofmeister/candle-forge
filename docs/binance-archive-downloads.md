@@ -2,8 +2,9 @@
 
 `BinanceArchivePlanner` and `IArchiveDownloader` provide source planning, bounded
 HTTP downloads and disposable local artifacts for the B03 parser. They do not
-persist candles/checkpoints or enable the Binance console import command. Bulk
-persistence and resumable orchestration remain B05/B06. No migration is required.
+persist candles/checkpoints or enable the Binance console import command. B05 adds
+[bulk persistence](bulk-import-persistence.md); resumable orchestration remains B06.
+No migration is required.
 
 Provider conventions were checked against the
 [official Binance public-data specification](https://github.com/binance/binance-public-data):
@@ -149,7 +150,7 @@ foreach (var archiveRequest in planner.Plan(market))
     await foreach (var batch in parser.ParseAsync(artifact.Content, artifact.Source.Origin,
         archiveRequest.Market, unit, completedThrough, cancellationToken: cancellationToken))
     {
-        // B05/B06 will map source batches to atomic persistence pages.
+        // Feed batches incrementally into the B05 page assembly/persistence pipeline.
     }
 }
 ```

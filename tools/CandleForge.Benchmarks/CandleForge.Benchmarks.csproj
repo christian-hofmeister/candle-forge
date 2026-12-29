@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/CandleForge/CandleForge.csproj" />
+    <Content Include="../../database/migrations/*.sql" Link="database/migrations/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../flyway.conf" Link="flyway.conf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
