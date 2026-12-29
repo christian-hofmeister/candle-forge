@@ -59,7 +59,8 @@ It counts consumed source data records, including records filtered outside the r
 range or deduplicated by the parser; it is not the number of inserted candles, a CSV
 byte offset or the latest candle timestamp. Structural records such as headers do not
 count. The [B03 parser](binance-archive-parser.md) retains this interpretation in
-source batches; B05/B06 must map those batches to validated persistence time pages.
+source batches; the [B05 assembler](bulk-import-persistence.md) maps complete batches
+to validated persistence time pages. B06 must provide restart record skipping.
 
 `IImportRecoveryStore.CommitPageAsync` is the only Application operation that advances
 the offset. In one PostgreSQL transaction it:
@@ -88,9 +89,14 @@ Conflicting values abort the source page without overwrite or checkpoint advance
 explicit audited correction belongs to B09. Legacy Coinbase imports retain their
 existing upsert behavior and cannot write pages into source-backed recovery runs.
 
-The B02 implementation shares the existing per-candle write path. B05 still needs
-bounded bulk writes, representative throughput/memory measurement and batch recovery
-verification at archive scale. No new standalone checkpoint setter is provided.
+Source-backed writes now use the [B05 bounded COPY/merge path](bulk-import-persistence.md)
+with atomic audit/progress and explicit conflict rejection. Legacy imports retain
+the per-candle upsert path. `ImportWork.LastPageEnd` is derived from existing page
+audits; `NextPageStart` and `NextSourceRow` must both be reloaded after an uncertain
+commit outcome. `PersistArchivePages` also checks the actual source identity against
+the work item before consuming parser batches. No standalone checkpoint setter is
+provided. Representative local throughput/memory measurements and rollback/replay
+tests are documented; production archive orchestration remains B06.
 
 ## Processing is not verified coverage
 

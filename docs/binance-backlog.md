@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B04 implemented; B05–B11 remain proposed implementation tasks.
+Status: B01–B05 implemented; B06–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B05 is the next implementation task; B01 contracts, B02 recovery storage, B03 parsing
-and B04 archive downloads are implemented.
+B06 is the next implementation task; B01 contracts, B02 recovery storage, B03 parsing,
+B04 archive downloads and B05 bounded atomic persistence are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -69,7 +69,7 @@ Provider transport models and field meanings remain separate from Domain candles
 Implemented by `BinanceArchiveParser` with explicit timestamp units, bounded source
 batches, exact decimal parsing, record validation and ZIP length/CRC checks. See
 [parser contract and limitations](binance-archive-parser.md). Parser batches retain
-B02 source offsets; mapping them to persistence time pages remains B05/B06.
+B02 source offsets; B05 maps them to persistence time pages and B06 provides restart orchestration.
 
 Acceptance criteria:
 
@@ -104,7 +104,13 @@ Acceptance criteria:
 - HTTP adapter tests use fixtures/stubs, including checksum failure, cancellation,
   missing source and retry exhaustion; no live provider dependency is required in CI.
 
-## B05 — Commit bulk data and progress atomically
+## B05 — Commit bulk data and progress atomically (implemented)
+
+Source-backed pages use binary COPY plus a transaction-local, conflict-checking merge.
+Application page assembly retains source offsets and consecutive time boundaries;
+recovery reads include the last committed page end. See [bulk persistence and local
+measurements](bulk-import-persistence.md) for limits, rollback/replay tests and the
+10,000/50,000-candle baseline. The production import CLI and record skipping remain B06.
 
 Acceptance criteria:
 

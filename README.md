@@ -475,8 +475,8 @@ Binance uses alphanumeric symbols (`BTCUSDT`). Validation checks syntax, not exc
 listing availability, and never infers or converts quote currencies.
 
 Binance console imports remain unavailable and fail before host startup or network
-access. Local parser and archive-download adapters exist (B03/B04); persistence and
-resumable orchestration remain B05/B06. The Coinbase HTTP adapter rejects other
+access. Local parser, archive-download and bulk-persistence components exist
+(B03–B05); resumable orchestration remains B06. The Coinbase HTTP adapter rejects other
 providers. B01 required no schema migration or modification of existing data.
 
 ### Import provenance and recovery storage (B02)
@@ -506,7 +506,7 @@ dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName
 
 See [parser inputs, limits and recovery semantics](docs/binance-archive-parser.md).
 No additional configuration or migration is required. Binance CLI imports remain
-unavailable until bulk persistence and import orchestration are implemented (B05–B06).
+unavailable until import orchestration is implemented (B06).
 
 ### Binance archive downloads (B04)
 
@@ -529,3 +529,28 @@ dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName
 
 See [archive planning, integrity policy and cleanup](docs/binance-archive-downloads.md)
 for publication windows, checksum unavailability opt-in, ownership and all settings.
+
+### Bounded atomic bulk persistence (B05)
+
+Source-backed recovery pages now use PostgreSQL binary COPY into transaction-local
+staging and a conflict-checking merge. Candles, page provenance and source progress
+commit atomically; conflicting stored values reject the whole page. Legacy Coinbase
+writes and V1–V4 migrations retain their existing behavior.
+
+`SourcePageAssembler` maps bounded parser batches to consecutive persistence time
+pages, retaining filtered/duplicate source offsets and explicit source exhaustion.
+`PersistArchivePages` binds the actual source revision before committing those pages.
+Recovery reads return both the committed source offset and `NextPageStart`.
+
+The console host validates `ArchivePersistence__MaxCandlesPerPage` and
+`ArchivePersistence__MaxSourceBatchRecords` (both default to 1,000; range 1–100,000).
+Keep the parser batch size within both limits. No additional database migration or
+dependency is required. The Binance console import command remains B06.
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~SourcePageAssemblerTests
+```
+
+See [bulk persistence, recovery and repeatable measurements](docs/bulk-import-persistence.md)
+for the page/transaction contract and the development-only benchmark tool. The
+recorded 10,000/50,000-candle local measurements are not production throughput targets.

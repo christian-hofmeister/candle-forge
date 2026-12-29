@@ -1,11 +1,18 @@
 using CandleForge.Application;
 using Npgsql;
 using NpgsqlTypes;
+using Microsoft.Extensions.Options;
 
 namespace CandleForge.Infrastructure;
 
-public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, TimeProvider timeProvider) : IImportRecoveryStore
+public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, TimeProvider timeProvider,
+    IOptions<ArchivePersistenceOptions>? settings = null) : IImportRecoveryStore
 {
+    private readonly ArchivePersistenceOptions options = ValidateOptions(settings?.Value ?? new());
+
+    private static ArchivePersistenceOptions ValidateOptions(ArchivePersistenceOptions options) =>
+        options.IsValid() ? options : throw new ArgumentException("Invalid archive persistence limits.");
+
     public async Task<ImportWork> GetOrCreateAsync(ImportRequest market, ImportSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(market);
@@ -70,20 +77,12 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
+        if (page.Candles.Count > options.MaxCandlesPerPage)
+            throw new ArgumentException("Source page exceeds the configured candle limit.", nameof(page));
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var work = await LockAsync(connection, transaction, runId, expectedRevision, cancellationToken);
         page.Validate(work);
-        await using var boundary = Command(connection, transaction,
-            "SELECT COALESCE(max(end_time), $2) FROM import_pages WHERE run_id = $1", runId, work.Market.Start);
-        DateTimeOffset nextStart;
-        await using (var reader = await boundary.ExecuteReaderAsync(cancellationToken))
-        {
-            await reader.ReadAsync(cancellationToken);
-            nextStart = reader.GetFieldValue<DateTimeOffset>(0);
-        }
-        if (page.Start != nextStart)
-            throw new ArgumentException("Source pages must continue at the last committed page boundary.");
         await PostgresCandleStore.SavePageInTransactionAsync(connection, transaction, work.Market, runId,
             page.Start, page.End, page.Candles, page.MissingIntervals, page, cancellationToken);
         await UpdateAsync(connection, transaction, work, page.IsFinal ? ImportWorkState.Completed : ImportWorkState.Running,
@@ -120,7 +119,8 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
         var sql = """
             SELECT w.state, w.next_source_row, w.revision, w.updated_at, w.error_code,
                 p.code, r.instrument, r.interval_seconds, r.requested_start, r.requested_end,
-                s.origin, s.content_sha256, s.published_sha256
+                s.origin, s.content_sha256, s.published_sha256,
+                (SELECT max(end_time) FROM import_pages WHERE run_id = w.run_id)
             FROM import_work w JOIN import_runs r ON r.id = w.run_id
             JOIN providers p ON p.id = r.provider_id JOIN import_sources s ON s.id = r.source_id
             WHERE w.run_id = $1
@@ -133,7 +133,8 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
                 reader.GetFieldValue<DateTimeOffset>(9), reader.GetString(5)),
             new(reader.GetString(10), reader.GetString(11), reader.IsDBNull(12) ? null : reader.GetString(12)),
             Enum.Parse<ImportWorkState>(reader.GetString(0)), reader.GetInt64(1), reader.GetInt64(2),
-            reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4));
+            reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4),
+            reader.IsDBNull(13) ? null : reader.GetFieldValue<DateTimeOffset>(13));
     }
 
     private static NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, params object[] values)
