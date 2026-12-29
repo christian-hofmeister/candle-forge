@@ -1,6 +1,6 @@
 # Candle Forge
 
-Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL
+Candle Forge imports historical cryptocurrency candles from Coinbase and Binance Spot into PostgreSQL
 and runs reproducible, long-only strategy simulations against stored candles. This is a
 learning project. A React admin foundation is available; business screens and real-money
 trading are outside the current scope.
@@ -8,9 +8,10 @@ trading are outside the current scope.
 ## Current development direction
 
 The next phase prioritizes reliable historical market data infrastructure, adding
-Binance Spot beside the existing Coinbase importer. Binance archive import, automatic
-synchronization, checkpoint recovery, verification, repair and scheduling are planned,
-not implemented. Existing simulations, reports and web authentication are retained.
+Binance Spot beside the existing Coinbase importer. Resumable monthly/daily archive
+imports, atomic checkpoints and shared writer protection are implemented. Automatic
+REST synchronization, persisted-history verification, repair and scheduling remain
+planned. Existing simulations, reports and web authentication are retained.
 
 See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
 [prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
@@ -258,11 +259,12 @@ stop the import so the operator can retry later. No account, key or trading perm
   zero-price candles. Valid zero-volume candles are retained. Provider history does not
   guarantee complete coverage; later simulations must account for missing data.
 - Candle identity is `(provider_id, instrument, interval_seconds, open_time)`, enforced by
-  the primary key. Reimports upsert values to pick up provider corrections.
-- Each page's candles and audit record commit in one transaction. On interruption, rerun
-  the **same command**. It safely replays the range, including gaps, instead of skipping
-  ahead based on an assumed complete checkpoint. Automatic checkpoint seeking is not yet
-  implemented. Each execution has a new run ID; audits are retained across reimports.
+  the primary key. Coinbase reimports upsert provider corrections; source-backed Binance
+  imports accept identical values and reject unexplained conflicts.
+- Each page's candles and audit record commit in one transaction. Coinbase executions
+  retain the existing whole-range replay/new-run behavior after interruption. Binance
+  archive commands resume from committed source offsets under the B06 writer protocol.
+  Neither path infers complete coverage from the latest stored timestamp.
 
 Inspect imported data and actual storage:
 
@@ -474,9 +476,8 @@ and instruments are case-sensitive. Coinbase uses separated product IDs (`BTC-EU
 Binance uses alphanumeric symbols (`BTCUSDT`). Validation checks syntax, not exchange
 listing availability, and never infers or converts quote currencies.
 
-Binance console imports remain unavailable and fail before host startup or network
-access. Local parser, archive-download and bulk-persistence components exist
-(B03–B05); resumable orchestration remains B06. The Coinbase HTTP adapter rejects other
+Binance one-minute archive imports compose the parser, download and bulk-persistence
+components (B03–B06). The Coinbase HTTP adapter rejects other
 providers. B01 required no schema migration or modification of existing data.
 
 ### Import provenance and recovery storage (B02)
@@ -486,8 +487,8 @@ application. It records archive URL/content identity, published-checksum availab
 work lifecycle, source-record offsets and page provenance. Existing candles, audits
 and simulation snapshots are preserved; legacy imports do not acquire inferred checkpoints.
 
-The new Application recovery port commits candles, page audits and progress atomically.
-It does not yet enable Binance downloads or automatic console import resumption.
+The Application recovery port commits candles, page audits and progress atomically.
+B04/B06 compose it with verified archive downloads and resumable console orchestration.
 See [import recovery](docs/import-recovery.md) for identity, states, restart behavior,
 conflict handling and the distinction between processing progress and verified coverage.
 
@@ -505,8 +506,8 @@ dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName
 ```
 
 See [parser inputs, limits and recovery semantics](docs/binance-archive-parser.md).
-No additional configuration or migration is required. Binance CLI imports remain
-unavailable until import orchestration is implemented (B06).
+No additional configuration or migration is required. Binance CLI imports are
+available through B06's explicit archive/provider import paths described below.
 
 ### Binance archive downloads (B04)
 
@@ -545,7 +546,7 @@ Recovery reads return both the committed source offset and `NextPageStart`.
 The console host validates `ArchivePersistence__MaxCandlesPerPage` and
 `ArchivePersistence__MaxSourceBatchRecords` (both default to 1,000; range 1–100,000).
 Keep the parser batch size within both limits. No additional database migration or
-dependency is required. The Binance console import command remains B06.
+dependency is required. B06 supplies the resumable Binance console import command.
 
 ```sh
 dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~SourcePageAssemblerTests
@@ -554,3 +555,35 @@ dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName
 See [bulk persistence, recovery and repeatable measurements](docs/bulk-import-persistence.md)
 for the page/transaction contract and the development-only benchmark tool. The
 recorded 10,000/50,000-candle local measurements are not production throughput targets.
+
+### Resumable Binance archive import (B06)
+
+After configuring `Database__ConnectionString` and applying Flyway migrations:
+
+```sh
+dotnet run --project src/CandleForge -- import-archive BTCUSDT 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z
+```
+
+The provider-specific `import BTCUSDT 60 START_UTC END_UTC --provider binance-spot`
+form also works. `import-archive ETHUSDT` without boundaries defaults to the previous
+complete UTC calendar month. Configure optional boundaries/resource limits under
+`ArchiveImport`; the default maximum is 64 archives per invocation. Parser batch
+size automatically fits both B05 limits unless explicitly configured.
+
+Verified source identity, committed offsets and time boundaries drive restart.
+Re-running the same command validates fresh archive identity, resumes interrupted
+work or skips Completed work. CSV prefixes are validated again and counted by data
+record, preserving duplicates and supporting changed parser batch sizes.
+
+Both Binance and Coinbase imports acquire a bounded PostgreSQL session-level lock
+per provider/instrument/interval. Writes use the owning session and cannot reopen
+after ownership loss. Use direct/session-affine PostgreSQL connections; Npgsql
+multiplexing and external transaction-mode poolers are unsupported.
+
+Binance exit codes: `0` processed/unchanged without unresolved outcomes, `1` failure,
+`3` missing/unpublished archives or audited gaps, `4` lock wait timeout, `130` cancellation.
+Successful source processing does not certify complete historical coverage.
+
+See [archive import commands, settings and recovery](docs/archive-import.md) for
+defaults, cleanup, source changes, locking and test details. No live Binance smoke
+test or full-history production import has been performed for this implementation.

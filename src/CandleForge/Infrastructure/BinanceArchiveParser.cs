@@ -8,10 +8,30 @@ namespace CandleForge.Infrastructure;
 
 public enum BinanceArchiveTimestampUnit { Milliseconds, Microseconds }
 
-public sealed class BinanceArchiveParser
+public sealed class BinanceArchiveParser : IArchiveCandleParser
 {
     private static readonly DateTimeOffset MicrosecondBoundary = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const string Header = "open_time,open,high,low,close,volume,close_time,quote_volume,count,taker_buy_volume,taker_buy_quote_volume,ignore";
+
+    public IAsyncEnumerable<ArchiveCandleBatch> ParseAsync(
+        Stream stream, 
+        string source, 
+        ImportRequest market,
+        DateTimeOffset sourceStart, 
+        DateTimeOffset completedThrough, 
+        int batchSize, 
+        long resumeSourceRow, 
+        CancellationToken cancellationToken)
+         => ParseAsync(
+            stream, 
+            source, 
+            market, 
+            // Determine the timestamp unit based on the source start year.
+            sourceStart.Year >= 2025 ? BinanceArchiveTimestampUnit.Microseconds : BinanceArchiveTimestampUnit.Milliseconds,
+            completedThrough, 
+            batchSize, 
+            cancellationToken, 
+            resumeSourceRow);
 
     // Reuse the parser's bounded container checks at the download handoff. Record
     // validation and decompressed entry CRC checks still occur during parsing.
@@ -28,7 +48,7 @@ public sealed class BinanceArchiveParser
         BinanceArchiveTimestampUnit timestampUnit, 
         DateTimeOffset completedThrough,
         int batchSize = 1000, 
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default, long resumeSourceRow = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentNullException.ThrowIfNull(archiveStream);
@@ -41,6 +61,7 @@ public sealed class BinanceArchiveParser
             throw new ArgumentException("Use an explicit timestamp unit and UTC completion cutoff.");
         if (batchSize is < 1 or > 100_000)
             throw new ArgumentOutOfRangeException(nameof(batchSize));
+        if (resumeSourceRow < 0) throw new ArgumentOutOfRangeException(nameof(resumeSourceRow));
         cancellationToken.ThrowIfCancellationRequested();
 
         using var archive = OpenArchive(archiveStream, source);
@@ -49,7 +70,7 @@ public sealed class BinanceArchiveParser
         var reader = new ArchiveRecordReader(stream, entry, source);
         var candles = new List<Candle>(batchSize);
         BinanceRecord? previous = null;
-        long offset = 0, batchStart = 0;
+        long offset = 0, batchStart = resumeSourceRow;
         var firstLine = true;
         while (await reader.ReadLineAsync(offset, cancellationToken) is { } line)
         {
@@ -74,6 +95,12 @@ public sealed class BinanceArchiveParser
                 throw new InvalidDataException($"Source '{source}', entry '{entry.FullName}', data record {offset}: {exception.Message}", exception);
             }
 
+            if (offset < resumeSourceRow)
+            {
+                previous = record;
+                offset++;
+                continue;
+            }
             // Hold a full batch until the next record validates, or EOF validates the ZIP length/CRC.
             if (offset - batchStart == batchSize)
             {
@@ -89,6 +116,7 @@ public sealed class BinanceArchiveParser
             offset++;
         }
         cancellationToken.ThrowIfCancellationRequested();
+        if (offset < resumeSourceRow) throw new InvalidDataException($"Source '{source}': checkpoint exceeds validated source length.");
         yield return new(batchStart, offset, candles.ToArray(), true);
     }
 

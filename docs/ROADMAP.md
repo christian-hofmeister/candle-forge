@@ -22,8 +22,8 @@ They do not establish that the unattended historical-data pipeline described bel
 See [current implementation status](STATUS.md) for completed and unverified work.
 
 Use Binance Spot as the next target provider for the historical-data infrastructure.
-Binance parser, archive-download and bounded bulk-persistence adapters exist; the runnable import workflow is
-not implemented yet. Add it alongside Coinbase; do not relabel
+Binance monthly/daily archive import, bounded bulk persistence, source-aware resume
+and shared per-series writer protection are implemented alongside Coinbase. Do not relabel
 existing candles, change historical simulation provenance or silently replace legacy
 command behavior. Instruments, quote assets and datasets remain provider-specific.
 
@@ -73,8 +73,8 @@ Only aggregate complete and validated source intervals.
 ## 3. Import and Synchronization
 
 Provide independent console commands for the following target operations. Only the
-existing Coinbase `import` command is implemented today; preserve its compatibility
-when adding explicit provider selection and the new operations.
+existing Coinbase `import` command and explicit Binance archive import are implemented
+today; preserve their compatibility when adding the remaining operations.
 
 | Command | Responsibility |
 | --- | --- |
@@ -282,9 +282,9 @@ Keep local execution fully supported and minimize operational costs.
 | Priority | Milestone | Existing baseline and remaining scope |
 | --- | --- | --- |
 | 1 | PostgreSQL data model | V1–V4 and provider-aware contracts exist, including source provenance/recovery storage |
-| 2 | Historical Binance archive import | Parser, monthly/daily download and bounded bulk-persistence components exist; resumable import remains pending |
+| 2 | Historical Binance archive import | Bounded monthly/daily archive CLI and local end-to-end fixtures exist; live/full-history verification remains pending |
 | 3 | Incremental REST API synchronization | Not implemented; Coinbase range imports are not automatic synchronization |
-| 4 | Persistent checkpoints and recovery | Atomic source-page checkpoints and lifecycle storage exist; archive seeking and automatic recovery remain unimplemented |
+| 4 | Persistent checkpoints and recovery | Atomic checkpoints and source-record replay resume exist for Binance; unattended restart scheduling remains pending |
 | 5 | Automated data validation | Import-time OHLC, range and duplicate checks exist; persisted-data verification does not |
 | 6 | Automatic gap repair | Not implemented |
 | 7 | Linux deployment and scheduling | Jenkins web deployment exists; unattended market-data jobs do not |

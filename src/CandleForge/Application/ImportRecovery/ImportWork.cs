@@ -2,9 +2,19 @@ namespace CandleForge.Application;
 
 public enum ImportWorkState { Pending, Running, Failed, Cancelled, Completed }
 
-public sealed record ImportWork(Guid RunId, ImportRequest Market, ImportSource Source,
-    ImportWorkState State, long NextSourceRow, long Revision, DateTimeOffset UpdatedAt, string? ErrorCode,
-    DateTimeOffset? LastPageEnd = null)
+public sealed record ImportWork(
+    Guid RunId, 
+    ImportRequest Market, 
+    ImportSource Source,
+    ImportWorkState State, 
+    long NextSourceRow, 
+    long Revision, 
+    DateTimeOffset UpdatedAt, 
+    string? ErrorCode,
+    DateTimeOffset? LastPageEnd = null, 
+    long CandleCount = 0, 
+    long MissingIntervals = 0, 
+    long PageCount = 0)
 {
     public DateTimeOffset NextPageStart => LastPageEnd ?? Market.Start;
 

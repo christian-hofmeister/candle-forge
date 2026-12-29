@@ -2,8 +2,8 @@
 
 B05 adds `SourcePageAssembler`, `PersistArchivePages` and binary PostgreSQL COPY for
 source-backed imports. No migration is required: V1–V4 and the legacy Coinbase
-upsert behavior remain unchanged. The production archive CLI, download orchestration,
-record skipping on restart and per-series writer locking remain B06.
+upsert behavior remain unchanged. [B06](archive-import.md) supplies the archive CLI,
+download orchestration, exact-offset replay and shared writer locking.
 
 ## Limits and page assembly
 
@@ -88,12 +88,13 @@ If an acknowledgement is lost after commit, reload `GetAsync`. Continue with bot
 old revision is rejected, so it cannot create duplicate audits. A client error during
 commit can have an uncertain outcome: never infer rollback merely from the exception.
 
-The assembler expects its input to begin at the reloaded source offset. B06 must
-reopen the same immutable source, skip committed records while preserving validation
-and duplicate context, and produce batches beginning exactly at that offset. It must
-also request completed time ranges and provide the parser's explicit completion cutoff.
-B05 does not implement a restart loop or assume that a new source's rows match an old
-source's offsets.
+The assembler expects its input to begin at the reloaded source offset. B06 reopens
+the same immutable source, replays committed records while preserving validation
+and duplicate context, and emits batches beginning exactly at that offset. It also
+requests completed time ranges and provides an explicit completion cutoff. A new
+source never inherits an older source's offsets. B06 lease-bound stores execute on
+the session owning the shared series lock; low-level benchmark/test adapters remain
+available for isolated development databases.
 
 ## Verification
 

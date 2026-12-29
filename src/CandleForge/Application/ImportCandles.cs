@@ -3,7 +3,10 @@ using Microsoft.Extensions.Logging;
 
 namespace CandleForge.Application;
 
-public sealed class ImportCandles(ICandleSource source, ICandleStore store, TimeProvider timeProvider,
+public sealed class ImportCandles(
+    ICandleSource source, 
+    IMarketWriterLock writerLock, 
+    TimeProvider timeProvider,
     ILogger<ImportCandles> logger)
 {
     // Stay below the provider's 350-bucket limit even when its end boundary is inclusive.
@@ -13,7 +16,17 @@ public sealed class ImportCandles(ICandleSource source, ICandleStore store, Time
     {
         if (request.End > timeProvider.GetUtcNow())
             throw new ArgumentException("The end boundary must not include an unfinished candle.");
+        await using var lease = await writerLock.AcquireAsync(request, cancellationToken);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.OwnershipLost);
+        try { return await ImportAsync(request, lease.Candles, linked.Token); }
+        catch (OperationCanceledException exception) when (lease.OwnershipLost.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new WriterLockLostException("Writer ownership was lost during candle import.", exception);
+        }
+    }
 
+    private async Task<ImportResult> ImportAsync(ImportRequest request, ICandleStore store, CancellationToken cancellationToken)
+    {
         var runId = Guid.NewGuid();
         long total = 0;
         long missingTotal = 0;

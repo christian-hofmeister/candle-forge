@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B05 implemented; B06–B11 remain proposed implementation tasks.
+Status: B01–B06 implemented; B07–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B06 is the next implementation task; B01 contracts, B02 recovery storage, B03 parsing,
-B04 archive downloads and B05 bounded atomic persistence are implemented.
+B07 is the next implementation task; B01–B06 contracts, storage, parsing, download,
+bulk persistence and the resumable archive import vertical slice are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -69,7 +69,7 @@ Provider transport models and field meanings remain separate from Domain candles
 Implemented by `BinanceArchiveParser` with explicit timestamp units, bounded source
 batches, exact decimal parsing, record validation and ZIP length/CRC checks. See
 [parser contract and limitations](binance-archive-parser.md). Parser batches retain
-B02 source offsets; B05 maps them to persistence time pages and B06 provides restart orchestration.
+B02 source offsets; B05 maps them to persistence time pages and B06 provides replay/resume orchestration.
 
 Acceptance criteria:
 
@@ -88,7 +88,7 @@ Implemented by the monthly/daily planner and `IArchiveDownloader` adapter with
 streaming SHA-256 downloads, strict-by-default published checksums, bounded
 temporary leases and cancellable retries. See [download contracts and settings](binance-archive-downloads.md).
 404 outcomes never establish confirmed lack of trading history; authoritative
-listing-history discovery is not part of this adapter. CLI orchestration remains B06.
+listing-history discovery is not part of this adapter. CLI orchestration is supplied by B06.
 
 Acceptance criteria:
 
@@ -110,7 +110,7 @@ Source-backed pages use binary COPY plus a transaction-local, conflict-checking 
 Application page assembly retains source offsets and consecutive time boundaries;
 recovery reads include the last committed page end. See [bulk persistence and local
 measurements](bulk-import-persistence.md) for limits, rollback/replay tests and the
-10,000/50,000-candle baseline. The production import CLI and record skipping remain B06.
+10,000/50,000-candle baseline. B06 supplies the import CLI and source-record replay.
 
 Acceptance criteria:
 
@@ -126,7 +126,14 @@ Acceptance criteria:
 - Record baseline throughput and peak memory for a documented fixture/batch size.
   Memory and transaction sizes are bounded, not proportional to total history length.
 
-## B06 — Deliver a resumable archive import vertical slice
+## B06 — Deliver a resumable archive import vertical slice (implemented)
+
+`import-archive SYMBOL [START END]` and explicit Binance provider imports compose
+B02–B05 with exact-offset replay, lifecycle cleanup, completed-work reuse and shared
+session-affine PostgreSQL writer leases. Both Binance and legacy Coinbase use the
+series-lock protocol. See [commands, settings and outcomes](archive-import.md).
+Local monthly/daily fixtures and competing-process tests pass; live/full-history
+verification remains an operator step before scaling.
 
 Acceptance criteria:
 

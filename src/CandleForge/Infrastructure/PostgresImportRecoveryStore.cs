@@ -5,10 +5,21 @@ using Microsoft.Extensions.Options;
 
 namespace CandleForge.Infrastructure;
 
-public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, TimeProvider timeProvider,
-    IOptions<ArchivePersistenceOptions>? settings = null) : IImportRecoveryStore
+public sealed class PostgresImportRecoveryStore : IImportRecoveryStore
 {
-    private readonly ArchivePersistenceOptions options = ValidateOptions(settings?.Value ?? new());
+    private readonly PostgresConnectionAccess access;
+    private readonly TimeProvider timeProvider;
+    private readonly ArchivePersistenceOptions options;
+
+    public PostgresImportRecoveryStore(NpgsqlDataSource dataSource, TimeProvider timeProvider,
+        IOptions<ArchivePersistenceOptions>? settings = null) : this(new PostgresConnectionAccess(dataSource), timeProvider, settings) { }
+    internal PostgresImportRecoveryStore(PostgresConnectionAccess access, TimeProvider timeProvider,
+        IOptions<ArchivePersistenceOptions>? settings = null)
+    {
+        this.access = access;
+        this.timeProvider = timeProvider;
+        options = ValidateOptions(settings?.Value ?? new());
+    }
 
     private static ArchivePersistenceOptions ValidateOptions(ArchivePersistenceOptions options) =>
         options.IsValid() ? options : throw new ArgumentException("Invalid archive persistence limits.");
@@ -17,7 +28,9 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
     {
         ArgumentNullException.ThrowIfNull(market);
         ArgumentNullException.ThrowIfNull(source);
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        access.ValidateMarket(market);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        var connection = scope.Connection;
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
         await using var provenance = Command(connection, transaction, """
@@ -56,16 +69,19 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
 
     public async Task<ImportWork?> GetAsync(Guid runId, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        var connection = scope.Connection;
         return await ReadAsync(connection, null, runId, false, cancellationToken);
     }
 
     public async Task<ImportWork> TransitionAsync(Guid runId, long expectedRevision, ImportWorkState target,
         string? errorCode, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        var connection = scope.Connection;
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var work = await LockAsync(connection, transaction, runId, expectedRevision, cancellationToken);
+        access.ValidateMarket(work.Market);
         work.ValidateTransition(target, errorCode);
         await UpdateAsync(connection, transaction, work, target, work.NextSourceRow, errorCode, cancellationToken);
         var result = (await ReadAsync(connection, transaction, runId, false, cancellationToken))!;
@@ -79,9 +95,11 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
         ArgumentNullException.ThrowIfNull(page);
         if (page.Candles.Count > options.MaxCandlesPerPage)
             throw new ArgumentException("Source page exceeds the configured candle limit.", nameof(page));
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        var connection = scope.Connection;
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var work = await LockAsync(connection, transaction, runId, expectedRevision, cancellationToken);
+        access.ValidateMarket(work.Market);
         page.Validate(work);
         await PostgresCandleStore.SavePageInTransactionAsync(connection, transaction, work.Market, runId,
             page.Start, page.End, page.Candles, page.MissingIntervals, page, cancellationToken);
@@ -120,9 +138,11 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
             SELECT w.state, w.next_source_row, w.revision, w.updated_at, w.error_code,
                 p.code, r.instrument, r.interval_seconds, r.requested_start, r.requested_end,
                 s.origin, s.content_sha256, s.published_sha256,
-                (SELECT max(end_time) FROM import_pages WHERE run_id = w.run_id)
+                a.last_end, a.candles, a.missing, a.pages
             FROM import_work w JOIN import_runs r ON r.id = w.run_id
             JOIN providers p ON p.id = r.provider_id JOIN import_sources s ON s.id = r.source_id
+            CROSS JOIN LATERAL (SELECT max(end_time) AS last_end, COALESCE(sum(candle_count),0)::bigint AS candles,
+                COALESCE(sum(missing_intervals),0)::bigint AS missing, count(*) AS pages FROM import_pages WHERE run_id = w.run_id) a
             WHERE w.run_id = $1
             """;
         if (forUpdate) sql += " FOR UPDATE OF w";
@@ -134,7 +154,7 @@ public sealed class PostgresImportRecoveryStore(NpgsqlDataSource dataSource, Tim
             new(reader.GetString(10), reader.GetString(11), reader.IsDBNull(12) ? null : reader.GetString(12)),
             Enum.Parse<ImportWorkState>(reader.GetString(0)), reader.GetInt64(1), reader.GetInt64(2),
             reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetString(4),
-            reader.IsDBNull(13) ? null : reader.GetFieldValue<DateTimeOffset>(13));
+            reader.IsDBNull(13) ? null : reader.GetFieldValue<DateTimeOffset>(13), reader.GetInt64(14), reader.GetInt64(15), reader.GetInt64(16));
     }
 
     private static NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, params object[] values)
