@@ -2,7 +2,7 @@
 
 `BinanceArchiveParser` is an Infrastructure adapter for local one-minute Spot
 ZIP/CSV archives. It produces Application `ArchiveCandleBatch` values without
-network access or database writes. Downloading/checksum verification remains B04,
+network access or database writes. [Downloading/checksum verification is B04](binance-archive-downloads.md),
 bulk persistence remains B05, and the resumable console command remains B06.
 Existing Coinbase behavior and V1–V4 migrations are unchanged.
 

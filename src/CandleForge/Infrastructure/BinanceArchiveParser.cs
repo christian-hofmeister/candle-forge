@@ -13,6 +13,14 @@ public sealed class BinanceArchiveParser
     private static readonly DateTimeOffset MicrosecondBoundary = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const string Header = "open_time,open,high,low,close,volume,close_time,quote_volume,count,taker_buy_volume,taker_buy_quote_volume,ignore";
 
+    // Reuse the parser's bounded container checks at the download handoff. Record
+    // validation and decompressed entry CRC checks still occur during parsing.
+    internal static void ValidateArchiveStructure(Stream stream, string source)
+    {
+        using var archive = OpenArchive(stream, source);
+        using var entry = OpenEntry(GetEntry(archive, source), source);
+    }
+
     public async IAsyncEnumerable<ArchiveCandleBatch> ParseAsync(
         Stream archiveStream, 
         string source,

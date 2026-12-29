@@ -40,6 +40,16 @@ try
     builder.Services.AddSingleton(serviceProvider =>
         NpgsqlDataSource.Create(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
     builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddOptions<BinanceArchiveDownloadOptions>().Bind(builder.Configuration.GetSection("BinanceArchives"))
+        .Validate(options => options.IsValid(), "Invalid BinanceArchives download limits, directory or retry settings.")
+        .ValidateOnStart();
+    builder.Services.AddSingleton<ArchiveTemporaryStorage>();
+    builder.Services.AddSingleton<BinanceArchivePlanner>();
+    builder.Services.AddHttpClient<IArchiveDownloader, BinanceArchiveDownloader>(client =>
+    {
+        client.Timeout = Timeout.InfiniteTimeSpan;
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CandleForge/1.0");
+    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     builder.Services.AddHttpClient<ICandleSource, CoinbaseCandleSource>(client =>
     {
         client.BaseAddress = new Uri("https://api.coinbase.com/");

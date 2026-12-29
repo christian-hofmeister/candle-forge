@@ -8,8 +8,9 @@ Apply `flyway migrate` before running the updated application. V1–V3 remain un
 
 `import_sources` identifies an immutable archive revision by its canonical absolute
 HTTP(S) origin URL and SHA-256 digest of the downloaded archive bytes. A URL alone
-does not identify a revision. The downloader in B04 must compute that digest and
-validate published checksums before passing metadata to the recovery store.
+does not identify a revision. The [B04 downloader](binance-archive-downloads.md)
+computes that digest and applies the configured published-checksum policy before
+returning metadata for the recovery store.
 
 The source retains its first observation time and explicit checksum availability:
 
