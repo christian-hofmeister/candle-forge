@@ -58,9 +58,9 @@ public sealed class PostgresImportRecoveryStore : IImportRecoveryStore
             """, Guid.NewGuid(), providerId, market.Instrument, market.IntervalSeconds, market.Start, market.End, sourceId, now);
         var runId = (Guid)(await run.ExecuteScalarAsync(cancellationToken))!;
         await using var work = Command(connection, transaction, """
-            INSERT INTO import_work(run_id, state, updated_at) VALUES ($1,'Pending',$2)
+            INSERT INTO import_work(run_id, state) VALUES ($1,'Pending')
             ON CONFLICT (run_id) DO NOTHING
-            """, runId, now);
+            """, runId);
         await work.ExecuteNonQueryAsync(cancellationToken);
         var result = (await ReadAsync(connection, transaction, runId, false, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
@@ -114,9 +114,9 @@ public sealed class PostgresImportRecoveryStore : IImportRecoveryStore
         ImportWorkState state, long nextRow, string? errorCode, CancellationToken cancellationToken)
     {
         await using var command = Command(connection, transaction, """
-            UPDATE import_work SET state = $2, next_source_row = $3, revision = revision + 1, updated_at = $4, error_code = $5
+            UPDATE import_work SET state = $2, next_source_row = $3, revision = revision + 1, error_code = $4
             WHERE run_id = $1
-            """, work.RunId, state.ToString(), nextRow, timeProvider.GetUtcNow(),
+            """, work.RunId, state.ToString(), nextRow,
             new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)errorCode ?? DBNull.Value });
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
