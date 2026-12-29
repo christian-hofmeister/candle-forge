@@ -11,6 +11,7 @@ using CandleForge;
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC [--provider PROVIDER]");
+    Console.WriteLine("       CandleForge import-archive SYMBOL [START_UTC END_UTC] (Binance Spot, one minute)");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("       CandleForge report RUN_ID");
@@ -25,14 +26,17 @@ try
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
     var simulate = args[0] == "simulate" && args.Length == 2;
     var report = args[0] == "report" && args.Length == 2;
-    if (!checkDatabase && !simulate && !report && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
+    if (!checkDatabase && !simulate && !report && !archiveImport && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
-    var request = checkDatabase || simulate || report ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var request = checkDatabase || simulate || report || archiveImport ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
+    var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
     var simulationRequest = simulate ? await SimulationConfiguration.LoadAsync(args[1]) : null;
-    if (request is not null && request.Provider != MarketProviders.Coinbase)
-        throw new ArgumentException("Binance imports are not implemented yet. Use coinbase-advanced for imports.");
+    if (request?.Provider == MarketProviders.BinanceSpot && request.IntervalSeconds != 60)
+        throw new ArgumentException("Binance archive imports support one-minute candles only.");
     var builder = Host.CreateApplicationBuilder();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
@@ -40,11 +44,22 @@ try
     builder.Services.AddSingleton(serviceProvider =>
         NpgsqlDataSource.Create(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
     builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddOptions<MarketWriterLockOptions>().Bind(builder.Configuration.GetSection("MarketWriterLock"))
+        .Validate(options => options.IsValid(), "Invalid MarketWriterLock timeout or poll interval.").ValidateOnStart();
+    builder.Services.AddSingleton<IMarketWriterLock, PostgresMarketWriterLock>();
+    builder.Services.AddOptions<ArchiveImportOptions>().Bind(builder.Configuration.GetSection("ArchiveImport"))
+        .Validate(options => options.IsValid(), "Invalid ArchiveImport range or resource limits.")
+        .Validate<IOptions<ArchivePersistenceOptions>>((options, limits) => options.ParserBatchSize is null ||
+            options.ParserBatchSize <= limits.Value.MaxCandlesPerPage && options.ParserBatchSize <= limits.Value.MaxSourceBatchRecords,
+            "ArchiveImport parser batch exceeds ArchivePersistence limits.").ValidateOnStart();
+    builder.Services.AddSingleton<IArchiveCandleParser, BinanceArchiveParser>();
+    builder.Services.AddTransient<ImportBinanceArchives>();
     builder.Services.AddOptions<BinanceArchiveDownloadOptions>().Bind(builder.Configuration.GetSection("BinanceArchives"))
         .Validate(options => options.IsValid(), "Invalid BinanceArchives download limits, directory or retry settings.")
         .ValidateOnStart();
     builder.Services.AddSingleton<ArchiveTemporaryStorage>();
     builder.Services.AddSingleton<BinanceArchivePlanner>();
+    builder.Services.AddSingleton<IArchivePlanner>(services => services.GetRequiredService<BinanceArchivePlanner>());
     builder.Services.AddHttpClient<IArchiveDownloader, BinanceArchiveDownloader>(client =>
     {
         client.Timeout = Timeout.InfiniteTimeSpan;
@@ -72,6 +87,7 @@ try
     using var host = builder.Build();
     await host.StartAsync();
     var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+    var exitCode = 0;
     try
     {
         if (checkDatabase)
@@ -91,6 +107,14 @@ try
         {
             await host.Services.GetRequiredService<SimulateStrategy>().ExecuteAsync(simulationRequest!, lifetime.ApplicationStopping);
         }
+        else if (archiveImport || request?.Provider == MarketProviders.BinanceSpot)
+        {
+            var result = await host.Services.GetRequiredService<ImportBinanceArchives>().ExecuteAsync(
+                archiveImport ? args[1] : request!.Instrument, archiveImport ? archiveStart : request!.Start,
+                archiveImport ? archiveEnd : request!.End, lifetime.ApplicationStopping);
+            Console.WriteLine($"Archive import: {result.ProcessedArchives} processed, {result.SkippedArchives} unchanged, {result.MissingArchives} missing archives, {result.UnpublishedArchives} unpublished, {result.CandlesCommitted} newly committed candles, {result.MissingIntervals} audited missing intervals. No new data: {result.NoNewData}. Historical coverage is not verified.");
+            exitCode = result.ExitCode;
+        }
         else
         {
             await host.Services.GetRequiredService<ImportCandles>().ExecuteAsync(request!, lifetime.ApplicationStopping);
@@ -100,7 +124,12 @@ try
     {
         await host.StopAsync(CancellationToken.None);
     }
-    return 0;
+    return exitCode;
+}
+catch (WriterLockTimeoutException)
+{
+    Console.Error.WriteLine("Market series is busy; bounded writer-lock acquisition timed out. Retry later.");
+    return 4;
 }
 catch (OperationCanceledException)
 {
@@ -110,7 +139,7 @@ catch (OperationCanceledException)
 catch (Exception exception)
 {
     // Connection errors may contain deployment details. Never print connection strings or full exceptions here.
-    Console.Error.WriteLine($"Operation failed ({exception.GetType().Name}). Check arguments, configuration, database availability and Coinbase connectivity. Use --help for usage.");
+    Console.Error.WriteLine($"Operation failed ({exception.GetType().Name}). Check arguments, configuration, database availability and provider connectivity. Use --help for usage.");
     Console.Error.WriteLine(FailureDiagnostics.Describe(exception));
     return 1;
 }

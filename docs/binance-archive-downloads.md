@@ -3,7 +3,7 @@
 `BinanceArchivePlanner` and `IArchiveDownloader` provide source planning, bounded
 HTTP downloads and disposable local artifacts for the B03 parser. They do not
 persist candles/checkpoints or enable the Binance console import command. B05 adds
-[bulk persistence](bulk-import-persistence.md); resumable orchestration remains B06.
+[bulk persistence](bulk-import-persistence.md); [B06 supplies resumable orchestration](archive-import.md).
 No migration is required.
 
 Provider conventions were checked against the
@@ -97,6 +97,9 @@ does not establish valid candles or complete historical coverage.
 
 The console host registers a typed HTTP client, planner and singleton temporary
 storage. Settings bind to `BinanceArchives` and validate at startup. Defaults:
+
+These options are also used by the B06 archive CLI. Downloader artifacts do not
+persist progress themselves; the orchestrator binds them to the writer lease.
 
 | Setting | Default | Constraint |
 | --- | --- | --- |

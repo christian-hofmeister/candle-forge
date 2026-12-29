@@ -5,13 +5,22 @@ Last updated: 2026-12-29
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B06 — resumable archive import vertical slice**.
+implementation task is **B07 — synchronize the completed REST tail**.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
-B04 archive planning/downloads and B05 bounded atomic persistence are implemented;
-the Binance import command is pending. The detailed
+B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
+archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 
 ## Completed
+
+- B06: `import-archive SYMBOL [START END]` and the explicit Binance provider path
+  compose B02–B05. Defaults select the previous full UTC month with a bounded plan.
+  Resume validates the prefix and emits at the exact source offset, preserving
+  duplicate context with changed batch sizes. Completed sources retain gap counts.
+  Binance and Coinbase imports share session-affine PostgreSQL advisory writer
+  leases; protected stores cannot reconnect after ownership loss. CLI summaries,
+  exit codes and bounded cleanup distinguish unresolved data, busy series and failure.
+  See [archive import operations](archive-import.md).
 
 - B05: source-backed pages use bounded binary COPY and a transaction-local merge;
   candles/audits/progress commit together and conflicts reject the whole page.
@@ -73,7 +82,8 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - Deployment code is complete; provision `candleforge-staging-flyway` and
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
-- Start B06 next; the components exist but the runnable resumable archive import is absent.
+- Verify a bounded archive import on the VPS before scaling; live provider ingestion
+  has not been run. B07 REST synchronization is the next implementation task.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -92,10 +102,15 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   additionally includes provider/series/range. Checkpoints count consumed data records,
   not inserted candles. Completed processing can retain missing intervals. Metadata is
   immutable; availability changes for identical content fail explicitly. Revision checks
-  protect individual work items; shared per-series writer locking remains B06.
+  protect individual work items; B06 additionally protects the market series.
 - B03 requires a seekable single-entry ZIP (no ZIP64), bounded directory/record sizes
   and explicit UTC completion cutoff. It emits source batches, not persistence time
-  pages; B05 derives consecutive ranges/missing counts and B06 must provide restart handling.
+  pages; B05 derives consecutive ranges/missing counts and B06 replays exact offsets.
+- B06 uses the same physical session for the advisory lock and protected transactions.
+  Broken/disposed leases never reopen; normal release unlocks and uncertain release
+  evicts the session. Npgsql multiplexing and external transaction-mode poolers are
+  unsupported. Both current import entry points participate; future sync/repair must
+  use the lease-bound stores too. Processing completion is not verified coverage.
 - B05 keeps parser batches intact: parser batch size must fit both persistence limits
   (default 1,000 records/candles). Empty source batches coalesce as scalar offsets;
   only copied candle rows determine transaction payload size. Reload source offset,
@@ -110,14 +125,15 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Known Issues
 
-- Binance archive import orchestration and REST ingestion remain unimplemented;
-  explicit Binance CLI import requests fail before network access.
+- Binance REST tail ingestion remains unimplemented; archive availability alone does
+  not provide the latest completed candles or historical coverage verification.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
-  a requested range under a new run ID; archive seeking/orchestration remains B06.
+  a requested Coinbase range under a new run ID. Binance uses source-backed replay;
+  restart rereads compressed prefixes rather than seeking directly inside ZIP data.
 - Missing intervals are counted during imports, but historical verification, repair,
   series-wide coverage/freshness reports and scheduled synchronization are absent.
-- Shared protection against overlapping market-data writers remains B06. B04 storage
-  limits are per-process; separate processes need separate directory/budget provisioning.
+- Shared writer protection requires cooperative lease use and session-affine database
+  access. B04 storage limits are per-process; separate processes need separate budgets.
   No authoritative listing-history discovery or machine-wide temporary-storage quota exists.
 
 ## Technical Debt
@@ -131,6 +147,15 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Build and Test Status
 
+- B06 (2026-12-29): all 320 .NET tests passed without skips, including 300 unit/adapter
+  tests and 20 PostgreSQL tests. New coverage includes 18 orchestration/parser/CLI
+  tests and seven workflow/lock PostgreSQL tests, with actual competing test processes,
+  normal/forced exit and backend termination. Monthly/daily local fixtures verify
+  changed batch-size resume, duplicate context, source changes, gaps, cancellation,
+  later-archive failure and lost final acknowledgement. Flyway migrate/validate and
+  Release CLI publish/help passed; disposable database/container resources were removed.
+  No live Binance or full-history production import was performed.
+
 - B05 (2026-12-29): Release build passed with zero warnings/errors. All 295 distinct
   .NET tests passed without skips: the full 294-test run included 13 PostgreSQL
   integration tests; after adding a ZIP-to-page fixture, all 282 non-PostgreSQL tests
@@ -140,36 +165,12 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   measured 50k rows in 30.054 s legacy vs 1.255 s bulk, with 62.99/61.16 MiB peak
   process working sets; see the benchmark document for hardware, method and caveats.
 
-- B04 (2026-12-28): Release build and all 266 .NET tests passed without skips,
-  including 47 new deterministic HTTP/planning/storage tests, all 219 existing tests
-  and seven PostgreSQL integration tests within that existing set. Flyway migrate
-  and validate succeeded against a disposable PostgreSQL 19.0 container; the container
-  and temporary storage were removed. Download-to-parser handoff used local fixtures;
-  no live Binance request, full-history import or throughput benchmark was run.
-
-- B03 (2026-12-28): Release build and all 219 .NET tests passed without skips,
-  including 43 deterministic parser tests, 169 existing non-PostgreSQL tests and
-  seven PostgreSQL integration tests. Flyway migrate/validate succeeded against a
-  disposable PostgreSQL 19.0 container; the container and temporary storage were
-  removed. No live Binance request or full-history benchmark was performed.
-
-- Recovery test password regression (2026-12-28): Release build and all 169
-  non-PostgreSQL tests passed. All seven PostgreSQL integration tests passed without
-  skips against a disposable PostgreSQL 19.0 container after Flyway migrate/validate.
-  The container and its temporary storage were removed. The operator confirmed that
-  the Jenkins rerun is green, including the PostgreSQL integration tests.
-
 - Deployment migration change: API Release publish includes V1–V4 and Flyway config;
   169 non-PostgreSQL .NET tests passed. Eleven mocked Bash deployment scenarios passed
   for staging/production, failure ordering, credential isolation and missing inputs.
   Real Flyway migrate/validate applied V1–V4 from the published API artifact against a
   disposable PostgreSQL 19 container; temporary credentials/container were removed.
   Jenkins controller syntax/runtime and live VPS deployments remain unverified.
-- B02 verification: Release compilation and 169 unit, adapter and HTTP/authentication
-  tests passed. Seven PostgreSQL tests passed against a disposable PostgreSQL 19 container
-  using Flyway, including B01 isolation, fresh migration, V1/V3 upgrades with retained
-  snapshots, concurrent registration/commit attempts, atomic rollback, changed sources,
-  conflict handling and restart semantics. All 176 tests passed without skips.
 - No live Binance request or full-history import has been verified. B05 measurements
   are local synthetic fixtures, not a VPS or end-to-end ingestion benchmark.
 - Frontend unchanged; its previous verification remains 14 Node tests, TypeScript
@@ -178,6 +179,6 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 ## Next Steps
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Deliver the B06 resumable archive import and shared per-series writer protection.
+2. Verify a bounded archive import on the VPS, then implement B07 completed-tail REST sync.
 3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

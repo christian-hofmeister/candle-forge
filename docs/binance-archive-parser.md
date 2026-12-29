@@ -3,7 +3,7 @@
 `BinanceArchiveParser` is an Infrastructure adapter for local one-minute Spot
 ZIP/CSV archives. It produces Application `ArchiveCandleBatch` values without
 network access or database writes. [Downloading/checksum verification is B04](binance-archive-downloads.md),
-[bulk persistence is B05](bulk-import-persistence.md), and the resumable console command remains B06.
+[bulk persistence is B05](bulk-import-persistence.md), and [B06 supplies the resumable console command](archive-import.md).
 Existing Coinbase behavior and V1–V4 migrations are unchanged.
 
 ## Input and resource limits
@@ -87,8 +87,11 @@ derives consecutive requested time ranges and missing-interval counts before com
 via the B02 recovery store. Keep parser batches within both configured B05 limits.
 Empty/filtered batches and duplicate records retain their source offsets. Do not
 equate an exhausted source with verified historical coverage.
-Resume orchestration must reopen the same immutable source and preserve duplicate
-validation across the committed offset; archive seeking is not implemented here.
+The B06 parser port accepts an exact `resumeSourceRow`: it replays and validates
+the prefix, retaining previous-record duplicate context, then emits from that offset.
+Batch size may change between invocations. Past-EOF checkpoints fail. Full source
+length/CRC checks remain required before final output; compressed random seeking is
+not implemented. The caller still owns the artifact and requests completed ranges.
 
 ## Verification
 
