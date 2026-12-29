@@ -14,6 +14,8 @@ public sealed record SourceImportPage(long SourceRowStart, long SourceRowEnd, Da
             (!IsFinal && SourceRowEnd == SourceRowStart) || SourceRowEnd - SourceRowStart < Candles.Count)
             throw new ArgumentException("Source pages must continue at the committed data-record offset.");
         var market = work.Market;
+        if (Start != work.NextPageStart)
+            throw new ArgumentException("Source pages must continue at the last committed page boundary.");
         if (IsFinal && End != market.End)
             throw new ArgumentException("The final page must account for the remainder of the requested range.");
         if (!IsFinal && End == market.End)

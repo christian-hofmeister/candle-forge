@@ -1,16 +1,25 @@
 # Candle Forge – Project Status
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B05 — bounded bulk writes and atomic checkpoints**.
+implementation task is **B06 — resumable archive import vertical slice**.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
-B04 archive planning/downloads are implemented; the Binance import command is pending. The detailed
+B04 archive planning/downloads and B05 bounded atomic persistence are implemented;
+the Binance import command is pending. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 
 ## Completed
+
+- B05: source-backed pages use bounded binary COPY and a transaction-local merge;
+  candles/audits/progress commit together and conflicts reject the whole page.
+  Application page assembly retains filtered/duplicate offsets and time boundaries;
+  source binding prevents a different revision reusing progress. Recovery reads
+  include `LastPageEnd`/`NextPageStart`. Legacy writes and V1–V4 are unchanged.
+  A repeatable development benchmark records local 10k/50k fixtures and process memory.
+  See [bulk persistence and measurements](bulk-import-persistence.md).
 
 - B04: deterministic monthly/daily request planning, streamed downloads with SHA-256
   source identity and strict-by-default published-checksum verification. Typed options,
@@ -64,7 +73,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 - Deployment code is complete; provision `candleforge-staging-flyway` and
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
-- Start B05 next for historical-data work; downloading/parsing/storage contracts alone do not provide an archive import workflow.
+- Start B06 next; the components exist but the runnable resumable archive import is absent.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -86,7 +95,11 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   protect individual work items; shared per-series writer locking remains B06.
 - B03 requires a seekable single-entry ZIP (no ZIP64), bounded directory/record sizes
   and explicit UTC completion cutoff. It emits source batches, not persistence time
-  pages; B05/B06 must derive consecutive ranges, missing counts and resume handling.
+  pages; B05 derives consecutive ranges/missing counts and B06 must provide restart handling.
+- B05 keeps parser batches intact: parser batch size must fit both persistence limits
+  (default 1,000 records/candles). Empty source batches coalesce as scalar offsets;
+  only copied candle rows determine transaction payload size. Reload source offset,
+  revision and derived page end after an uncertain commit; never infer rollback.
 - B04 prefers monthly files after the first-Monday publication day has elapsed and
   daily files otherwise, with disjoint selected ranges. Download limits reserve a
   full per-file allowance until artifact disposal; there is no cache reuse. Missing
@@ -109,14 +122,23 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Technical Debt
 
-- Candle writes execute one command per candle. Establish bounded bulk writes before
-  attempting full one-minute multi-instrument history on the 4-vCPU/8-GB VPS.
+- Legacy Coinbase writes still execute one command per candle; source-backed imports
+  use bounded COPY. Re-measure bulk throughput on the 4-vCPU/8-GB VPS before full history.
 - Legacy Coinbase upserts overwrite stored candle values. Source-backed writes reject
-  conflicts; audited corrections remain B09. B05 must add bulk writes and measurements.
+  conflicts; audited corrections remain B09.
 - Web deployment uses in-place synchronization with migration downtime and no automatic
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B05 (2026-12-29): Release build passed with zero warnings/errors. All 295 distinct
+  .NET tests passed without skips: the full 294-test run included 13 PostgreSQL
+  integration tests; after adding a ZIP-to-page fixture, all 282 non-PostgreSQL tests
+  passed again. Flyway migrate/validate succeeded on disposable PostgreSQL 19.0;
+  the container and temporary storage were removed. New coverage includes 23 page
+  assembly tests and six bulk/recovery PostgreSQL tests. Local 1,000-candle batches
+  measured 50k rows in 30.054 s legacy vs 1.255 s bulk, with 62.99/61.16 MiB peak
+  process working sets; see the benchmark document for hardware, method and caveats.
 
 - B04 (2026-12-28): Release build and all 266 .NET tests passed without skips,
   including 47 new deterministic HTTP/planning/storage tests, all 219 existing tests
@@ -148,13 +170,14 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   using Flyway, including B01 isolation, fresh migration, V1/V3 upgrades with retained
   snapshots, concurrent registration/commit attempts, atomic rollback, changed sources,
   conflict handling and restart semantics. All 176 tests passed without skips.
-- No live Binance request, benchmark or full-history import has been verified.
+- No live Binance request or full-history import has been verified. B05 measurements
+  are local synthetic fixtures, not a VPS or end-to-end ingestion benchmark.
 - Frontend unchanged; its previous verification remains 14 Node tests, TypeScript
   checking and Vite production build passing.
 
 ## Next Steps
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Implement B05 bounded bulk writes using the recovery and parser batch contracts.
-3. Then deliver the B06 resumable archive import and shared per-series writer protection.
+2. Deliver the B06 resumable archive import and shared per-series writer protection.
+3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

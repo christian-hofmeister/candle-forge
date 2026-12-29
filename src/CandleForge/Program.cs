@@ -59,6 +59,11 @@ try
     builder.Services.AddSingleton<PostgresCandleStore>();
     builder.Services.AddSingleton<ICandleStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresCandleStore>());
     builder.Services.AddSingleton<IImportRecoveryStore, PostgresImportRecoveryStore>();
+    builder.Services.AddOptions<ArchivePersistenceOptions>().Bind(builder.Configuration.GetSection("ArchivePersistence"))
+        .Validate(options => options.IsValid(), "ArchivePersistence limits must be between 1 and 100000.")
+        .ValidateOnStart();
+    builder.Services.AddSingleton<SourcePageAssembler>();
+    builder.Services.AddTransient<PersistArchivePages>();
     builder.Services.AddTransient<ImportCandles>();
     builder.Services.AddSingleton<ISimulationStore, PostgresSimulationStore>();
     builder.Services.AddTransient<SimulateStrategy>();
