@@ -221,7 +221,7 @@ flyway validate
 dotnet run --project src/CandleForge -- import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z
 ```
 
-Flyway reads `flyway.conf` and `database/migrations/V1__Initial.sql`. It records versions
+Flyway reads `flyway.conf` and the versioned SQL files in `database/migrations`. It records versions
 and checksums in `flyway_schema_history`. Add future changes as `V2__Description.sql`, etc.;
 never edit an applied migration. Naming validation is enabled, `clean` is disabled and
 automatic baselining is disabled. Run `flyway migrate` before each deployment/import after
@@ -587,3 +587,18 @@ Successful source processing does not certify complete historical coverage.
 See [archive import commands, settings and recovery](docs/archive-import.md) for
 defaults, cleanup, source changes, locking and test details. No live Binance smoke
 test or full-history production import has been performed for this implementation.
+
+### Metadata audit timestamps (V5)
+
+Run `flyway migrate` and `flyway validate` before using the updated application.
+V5 adds database-maintained `created_at`/`updated_at` to selected metadata/workflow
+tables: `providers`, `strategy_versions`, `strategy_configurations`, `simulation_runs`
+and `import_work`, preserving existing timestamp columns and values where present.
+
+New rows initialize both timestamps; actual non-audit value changes update
+`updated_at` using the PostgreSQL clock. Identical upserts and timestamp-only writes
+retain both values, and `created_at` cannot be changed through ordinary updates.
+Unknown legacy timestamps remain NULL. Candles, snapshots and immutable audit/event
+tables retain their current schemas and domain timestamps.
+
+See [database audit timestamp semantics and upgrade tests](docs/database-audit-timestamps.md).

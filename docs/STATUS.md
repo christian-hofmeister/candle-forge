@@ -10,8 +10,16 @@ B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing 
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
+The latest schema is V5, adding metadata audit timestamps alongside the import work.
 
 ## Completed
+
+- V5: targeted `created_at`/`updated_at` on providers, strategy metadata/configurations,
+  simulation runs and import work. PostgreSQL owns real-change timestamps; no-op
+  upserts/timestamp-only writes retain values and RETURNING semantics. Known existing
+  times are preserved and unknown legacy history stays NULL. Candle/snapshot/event
+  tables are unchanged. Recovery no longer writes application-clock `updated_at`.
+  See [audit timestamp policy](database-audit-timestamps.md).
 
 - B06: `import-archive SYMBOL [START END]` and the explicit Binance provider path
   compose B02–B05. Defaults select the previous full UTC month with a bounded plan.
@@ -64,7 +72,7 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 - Coinbase range imports with UTC `[start, end)` boundaries, bounded pagination,
   retries, validation/deduplication, idempotent upserts and atomic page/audit commits.
-- PostgreSQL schema, Flyway migrations V1–V4 and Docker Compose database setup.
+- PostgreSQL schema, Flyway migrations V1–V5 and Docker Compose database setup.
 - Console `import`, `check-db`, `simulate` and `report`; versioned breakout and
   mean-reversion simulations with retained snapshots, decisions, orders/fills and results.
 - Trade reports, position/fee/profit analysis, excursions and buy-and-hold comparisons.
@@ -89,6 +97,11 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   do not infer it from the previously verified API-only production login.
 
 ## Architecture Decisions
+
+- Metadata audit timestamps use database wall-clock time and native null-safe row
+  comparison excluding audit fields. Creation is immutable after insert; existing
+  application-supplied simulation creation times and other domain clocks are retained.
+  Audit timestamps are not revisions, source checkpoints or a full change history.
 
 - Keep lightweight hexagonal boundaries: Domain rules, Application use cases/ports,
   Infrastructure adapters, and separate console/API host entry points. React uses HTTP.
@@ -147,6 +160,14 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 
 ## Build and Test Status
 
+- V5 audit timestamps (2026-12-29): Release build passed with zero warnings/errors.
+  All 325 .NET tests passed without skips, including five new PostgreSQL tests
+  (300 unit/adapter and 25 PostgreSQL in total). Fresh/repeated migration, populated
+  V4 upgrade, unknown legacy dates, real/no-op/null changes, upsert RETURNING, database
+  clock ownership and rollback passed against disposable PostgreSQL 19.0 after
+  Flyway migrate/validate. The temporary container/storage were removed.
+  CLI and API Release publishes succeeded and both include the V5 migration.
+
 - B06 (2026-12-29): all 320 .NET tests passed without skips, including 300 unit/adapter
   tests and 20 PostgreSQL tests. New coverage includes 18 orchestration/parser/CLI
   tests and seven workflow/lock PostgreSQL tests, with actual competing test processes,
@@ -177,6 +198,8 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
   checking and Vite production build passing.
 
 ## Next Steps
+
+Apply V5 before using the updated binaries; the historical-data next milestone remains B07.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
 2. Verify a bounded archive import on the VPS, then implement B07 completed-tail REST sync.
