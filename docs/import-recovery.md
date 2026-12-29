@@ -48,8 +48,8 @@ Existing simulation configurations, runs and snapshots remain unchanged.
 Completed work is terminal. Completion is not available as a standalone state update.
 Every transition or page commit requires the caller's expected revision, locks the
 work row and increments its revision. Stale callers must reload. Reclaiming Running
-work invalidates the previous caller's revision; B06 must provide the orchestration
-and shared per-series locking policy before unattended execution. Revision checks
+work invalidates the previous caller's revision. [B06](archive-import.md) supplies
+orchestration and shared session-affine per-series locking. Revision checks alone
 protect one work item, not competing work items for different sources or ranges.
 
 ## Checkpoint and atomic writes
@@ -60,7 +60,8 @@ range or deduplicated by the parser; it is not the number of inserted candles, a
 byte offset or the latest candle timestamp. Structural records such as headers do not
 count. The [B03 parser](binance-archive-parser.md) retains this interpretation in
 source batches; the [B05 assembler](bulk-import-persistence.md) maps complete batches
-to validated persistence time pages. B06 must provide restart record skipping.
+to validated persistence time pages. B06 replays and validates the prefix before
+emitting records at the exact committed offset, even with a different batch size.
 
 `IImportRecoveryStore.CommitPageAsync` is the only Application operation that advances
 the offset. In one PostgreSQL transaction it:
@@ -96,7 +97,10 @@ audits; `NextPageStart` and `NextSourceRow` must both be reloaded after an uncer
 commit outcome. `PersistArchivePages` also checks the actual source identity against
 the work item before consuming parser batches. No standalone checkpoint setter is
 provided. Representative local throughput/memory measurements and rollback/replay
-tests are documented; production archive orchestration remains B06.
+tests are documented; B06 supplies archive orchestration and lease-bound stores.
+Audit candle/missing/page totals are read with committed boundaries so completed
+work reuse retains unresolved gaps. Cancellation/failure cleanup reloads current
+state before recording an outcome and never downgrades a completed final commit.
 
 ## Processing is not verified coverage
 

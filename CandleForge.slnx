@@ -4,6 +4,7 @@
     <Project Path="src/CandleForge.Api/CandleForge.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CandleForge.TestWorker/CandleForge.TestWorker.csproj" />
     <Project Path="tests/CandleForge.Tests/CandleForge.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

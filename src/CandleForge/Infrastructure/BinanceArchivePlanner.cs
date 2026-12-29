@@ -3,13 +3,16 @@ using CandleForge.Application;
 
 namespace CandleForge.Infrastructure;
 
-public sealed class BinanceArchivePlanner(TimeProvider timeProvider)
+public sealed class BinanceArchivePlanner(TimeProvider timeProvider) : IArchivePlanner
 {
     public IEnumerable<ArchiveDownloadRequest> Plan(ImportRequest request)
+        => Plan(request, timeProvider.GetUtcNow());
+
+    public IEnumerable<ArchiveDownloadRequest> Plan(ImportRequest request, DateTimeOffset asOf)
     {
         if (request.Provider != MarketProviders.BinanceSpot || request.IntervalSeconds != 60)
             throw new ArgumentException("Archive planning supports Binance Spot one-minute requests only.", nameof(request));
-        return Enumerate(request, timeProvider.GetUtcNow());
+        return Enumerate(request, asOf);
     }
 
     private static IEnumerable<ArchiveDownloadRequest> Enumerate(ImportRequest request, DateTimeOffset now)

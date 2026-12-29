@@ -5,12 +5,18 @@ using NpgsqlTypes;
 
 namespace CandleForge.Infrastructure;
 
-public sealed class PostgresCandleStore(NpgsqlDataSource dataSource) : ICandleStore
+public sealed class PostgresCandleStore : ICandleStore
 {
+    private readonly PostgresConnectionAccess access;
+    public PostgresCandleStore(NpgsqlDataSource dataSource) : this(new PostgresConnectionAccess(dataSource)) { }
+    internal PostgresCandleStore(PostgresConnectionAccess access) => this.access = access;
+
     public async Task SavePageAsync(ImportRequest request, Guid runId, DateTimeOffset start, DateTimeOffset end,
         IReadOnlyList<Candle> candles, int missingIntervals, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        access.ValidateMarket(request);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        var connection = scope.Connection;
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await SavePageInTransactionAsync(connection, transaction, request, runId, start, end, candles,
             missingIntervals, null, cancellationToken);
