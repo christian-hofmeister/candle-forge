@@ -20,6 +20,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC [--provider PROVIDER]");
     Console.WriteLine("       CandleForge import-archive SYMBOL [START_UTC END_UTC] (Binance Spot, one minute)");
     Console.WriteLine("       CandleForge sync SYMBOL [BOOTSTRAP_START_UTC] (Binance Spot, completed one-minute tail)");
+    Console.WriteLine("       CandleForge verify PROVIDER INSTRUMENT INTERVAL_SECONDS START_UTC END_UTC");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("       CandleForge report RUN_ID");
@@ -31,16 +32,18 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 
 try
 {
+    var verify = args[0] == "verify" && args.Length == 6;
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
     var simulate = args[0] == "simulate" && args.Length == 2;
     var report = args[0] == "report" && args.Length == 2;
     var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
     var sync = args[0] == "sync" && args.Length is 2 or 3;
-    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
-    var request = checkDatabase || simulate || report || archiveImport || sync ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var verificationRequest = verify ? new ImportRequest(args[2], int.Parse(args[3], CultureInfo.InvariantCulture), ParseUtc(args[4]), ParseUtc(args[5]), args[1]) : null;
+    var request = checkDatabase || simulate || report || archiveImport || sync || verify ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
     var syncStart = sync && args.Length == 3 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
@@ -48,6 +51,7 @@ try
     if (request?.Provider == MarketProviders.BinanceSpot && request.IntervalSeconds != 60)
         throw new ArgumentException("Binance archive imports support one-minute candles only.");
     var builder = Host.CreateApplicationBuilder();
+    if (verify) builder.Logging.ClearProviders();
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
         .ValidateOnStart();
@@ -60,6 +64,8 @@ try
         .Validate(options => options.IsValid(), "Invalid Throttle policies.").ValidateOnStart();
     builder.Services.AddSingleton<IRequestThrottle, PostgresRequestThrottle>();
     builder.Services.AddTransient<SynchronizeRestTail>();
+    builder.Services.AddSingleton<IVerificationReader, PostgresVerificationReader>();
+    builder.Services.AddTransient<VerifyHistoricalData>();
     builder.Services.AddHttpClient<IRestCandleSource, BinanceRestCandleSource>(client => client.Timeout = Timeout.InfiniteTimeSpan)
         .AddHttpMessageHandler(services => new ProviderThrottleHandler("BinanceRest", services.GetRequiredService<IRequestThrottle>(),
             services.GetRequiredService<IOptions<ThrottleOptions>>(), services.GetRequiredService<TimeProvider>()))
@@ -130,6 +136,12 @@ try
         else if (simulate)
         {
             await host.Services.GetRequiredService<SimulateStrategy>().ExecuteAsync(simulationRequest!, lifetime.ApplicationStopping);
+        }
+        else if (verify)
+        {
+            var result = await host.Services.GetRequiredService<VerifyHistoricalData>().ExecuteAsync(verificationRequest!, lifetime.ApplicationStopping);
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            exitCode = result.ExitCode;
         }
         else if (sync)
         {
