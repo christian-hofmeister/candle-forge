@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B08 implemented; B09–B11 remain proposed implementation tasks.
+Status: B01–B09 implemented; B10–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B09 is the next implementation task; B01–B08 contracts, storage, parsing, download,
-bulk persistence, resumable archive imports, REST sync and verification are implemented.
+B10 is the next implementation task; B01–B09 contracts, storage, parsing, download,
+bulk persistence, resumable archive imports, REST sync, verification and repair are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -197,7 +197,7 @@ Acceptance criteria:
 
 See [historical verification](historical-verification.md) for command behavior, coverage metadata and limitations.
 
-## B09 — Repair explicit findings
+## B09 — Repair explicit findings (implemented)
 
 Acceptance criteria:
 
@@ -209,6 +209,8 @@ Acceptance criteria:
   keep data/progress consistent across retries, overlap and cancellation.
 - Existing simulation snapshots remain unchanged. Deterministic tests cover repeated
   repair, conflicting replacements, unavailable provider data and interrupted writes.
+
+See [historical repair](historical-repair.md) for the CLI and conflict policy.
 
 ## B10 — Schedule the pipeline on Linux
 
