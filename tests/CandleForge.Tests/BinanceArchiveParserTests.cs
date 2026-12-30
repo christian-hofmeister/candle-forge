@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge.Application.Contracts;
+using CandleForge.Infrastructure.Adapters.Binance;
 using Xunit;
 
 namespace CandleForge.Tests;

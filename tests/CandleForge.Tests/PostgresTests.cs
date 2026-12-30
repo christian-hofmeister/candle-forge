@@ -1,8 +1,9 @@
-using CandleForge.Application;
-using CandleForge.Domain;
-using CandleForge.Infrastructure;
-using Npgsql;
 using System.Diagnostics;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.UseCases;
+using CandleForge.Domain;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
+using Npgsql;
 using Xunit;
 
 namespace CandleForge.Tests;

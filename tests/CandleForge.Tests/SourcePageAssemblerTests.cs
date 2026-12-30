@@ -1,8 +1,10 @@
 using System.IO.Compression;
 using System.Text;
-using CandleForge.Application;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.UseCases;
 using CandleForge.Domain;
-using CandleForge.Infrastructure;
+using CandleForge.Infrastructure.Adapters.Binance;
 using Microsoft.Extensions.Options;
 using Xunit;
 

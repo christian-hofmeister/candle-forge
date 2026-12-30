@@ -1,4 +1,4 @@
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
 using CandleForge.Domain;
 using Xunit;
 

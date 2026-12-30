@@ -1,8 +1,12 @@
-using System.IO.Compression;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.Ports;
+using CandleForge.Application.UseCases;
+using CandleForge.Infrastructure.Adapters.Binance;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;

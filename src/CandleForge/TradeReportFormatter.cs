@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
 
 namespace CandleForge;
 

@@ -1,6 +1,7 @@
 using CandleForge;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
