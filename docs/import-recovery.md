@@ -1,5 +1,11 @@
 # Import source provenance and recovery
 
+B07 REST synchronization uses separate `sync_progress`/`sync_pages` records for
+mutable request observations, not archive revisions or source row offsets. It shares
+the B06 writer session and B05 conflict-checking COPY merge. A failed/uncertain page
+commit is resolved by reloading durable progress on the next invocation and replaying
+bounded overlap. Archive gaps/audits remain unchanged. See [REST recovery semantics](rest-sync.md#atomicity-and-recovery).
+
 B02 adds storage contracts and migration V4 for the upcoming archive importer.
 It does not add a Binance downloader, parser, console import or automatic restart loop.
 Apply `flyway migrate` before running the updated application. V1–V3 remain unchanged.

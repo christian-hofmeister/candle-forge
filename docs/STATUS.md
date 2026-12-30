@@ -5,14 +5,27 @@ Last updated: 2026-12-30
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B07 — synchronize the completed REST tail**.
+implementation task is **B08 — read-only historical verification**.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V5, adding metadata audit timestamps alongside the import work.
+The latest schema is V6, adding REST sync progress/observations and shared throttle state.
 
 ## Completed
+
+- B07 (issue #36): `sync SYMBOL [BOOTSTRAP_START_UTC]` observes completed Binance
+  one-minute REST candles in bounded pages to a captured cutoff. Explicit bootstrap,
+  committed cursor and bounded overlap replace latest-candle guessing. V6 commits
+  conflict-checking COPY, mutable request provenance and optimistic progress together
+  on the existing series writer session. Empty/short pages retain unresolved counts;
+  archive gaps and simulation snapshots remain unchanged. No scheduler/run budgets.
+- Provider-independent throttle ports and typed per-provider/service/scope policies
+  cover Binance REST, archives/checksums and Coinbase attempts/retries. PostgreSQL
+  coordinates spacing, response-lifetime concurrency, weighted windows and shared
+  cooldowns across participating processes; bounded waits never shorten Retry-After.
+  Scope hashes, matching-policy fingerprints and controlled policy rebinds retain
+  quota state. See [REST sync and throttle operations](rest-sync.md).
 
 - Pre-B07 structural refactoring: Application now separates Ports, UseCases, Contracts,
   Configuration and Exceptions; Infrastructure groups Binance/Coinbase/PostgreSql
@@ -78,7 +91,7 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
 
 - Coinbase range imports with UTC `[start, end)` boundaries, bounded pagination,
   retries, validation/deduplication, idempotent upserts and atomic page/audit commits.
-- PostgreSQL schema, Flyway migrations V1–V5 and Docker Compose database setup.
+- PostgreSQL schema, Flyway migrations V1–V6 and Docker Compose database setup.
 - Console `import`, `check-db`, `simulate` and `report`; versioned breakout and
   mean-reversion simulations with retained snapshots, decisions, orders/fills and results.
 - Trade reports, position/fee/profit analysis, excursions and buy-and-hold comparisons.
@@ -97,7 +110,7 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
 - Verify a bounded archive import on the VPS before scaling; live provider ingestion
-  has not been run. B07 REST synchronization is the next implementation task.
+  has not been run. Verify bounded REST sync on the VPS before scaling; B08 is next.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -135,8 +148,15 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
 - B06 uses the same physical session for the advisory lock and protected transactions.
   Broken/disposed leases never reopen; normal release unlocks and uncertain release
   evicts the session. Npgsql multiplexing and external transaction-mode poolers are
-  unsupported. Both current import entry points participate; future sync/repair must
+  unsupported. Archive, Coinbase and REST sync participate; future repair must
   use the lease-bound stores too. Processing completion is not verified coverage.
+- REST progress is a processed time cursor, separate from immutable archive offsets
+  and verified coverage. Request observations preserve unresolved intervals. Bootstrap
+  is explicit; uncertain commits are resolved by authoritative reload on rerun.
+- Traffic quota scopes are separate from market writer locks. Cross-process throttle
+  coordination requires the same database/schema, settings, scope and synchronized
+  UTC clocks. External clients on the same IP are outside the coordination guarantee.
+  Policy rebinds require stopped workers and preserve cooldown/reservation state.
 - B05 keeps parser batches intact: parser batch size must fit both persistence limits
   (default 1,000 records/candles). Empty source batches coalesce as scalar offsets;
   only copied candle rows determine transaction payload size. Reload source offset,
@@ -151,8 +171,8 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
 
 ## Known Issues
 
-- Binance REST tail ingestion remains unimplemented; archive availability alone does
-  not provide the latest completed candles or historical coverage verification.
+- Live Binance archive/REST ingestion has not been verified on the VPS. Sync progress
+  records processed ranges; historical coverage verification still requires B08.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
   a requested Coinbase range under a new run ID. Binance uses source-backed replay;
   restart rereads compressed prefixes rather than seeking directly inside ZIP data.
@@ -172,6 +192,16 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B07 (2026-12-30): all 370 tests passed without skips (330 unit/adapter and
+  40 PostgreSQL), including 45 new REST/configuration/throttle/recovery cases.
+  Flyway migrate/validate and populated-schema upgrade checks passed on disposable
+  PostgreSQL 19.0. Controlled-clock tests verify shared spacing/weighted windows;
+  separate processes verify concurrency, cooldown persistence and worker exit.
+  Cancellation, rollback, overlap, retained archive gaps, lost acknowledgements and
+  writer ownership loss passed. The temporary container/storage were removed.
+  Release solution build passed with zero warnings/errors; CLI/API publishes and
+  CLI help passed, both artifacts include V6. No live Binance or VPS ingestion ran.
 
 - Ports/adapters refactoring (2026-12-30): Release solution build passed with zero
   warnings/errors; all 325 existing tests passed without skips (300 unit/adapter,
@@ -219,9 +249,9 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
 
 ## Next Steps
 
-Apply V5 before using the updated binaries; the historical-data next milestone remains B07.
+Apply V6 before using the updated binaries; the next historical-data milestone is B08.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Verify a bounded archive import on the VPS, then implement B07 completed-tail REST sync.
+2. Verify a bounded archive import and REST sync on the VPS, then implement B08 historical verification.
 3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

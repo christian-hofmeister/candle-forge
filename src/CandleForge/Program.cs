@@ -6,6 +6,7 @@ using CandleForge.Application.Exceptions;
 using CandleForge.Application.Ports;
 using CandleForge.Application.UseCases;
 using CandleForge.Infrastructure.Adapters.Binance;
+using CandleForge.Infrastructure.Adapters;
 using CandleForge.Infrastructure.Adapters.Coinbase;
 using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Usage: CandleForge import PRODUCT INTERVAL_SECONDS START_UTC END_UTC [--provider PROVIDER]");
     Console.WriteLine("       CandleForge import-archive SYMBOL [START_UTC END_UTC] (Binance Spot, one minute)");
+    Console.WriteLine("       CandleForge sync SYMBOL [BOOTSTRAP_START_UTC] (Binance Spot, completed one-minute tail)");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("       CandleForge report RUN_ID");
@@ -33,11 +35,13 @@ try
     var simulate = args[0] == "simulate" && args.Length == 2;
     var report = args[0] == "report" && args.Length == 2;
     var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
-    if (!checkDatabase && !simulate && !report && !archiveImport && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    var sync = args[0] == "sync" && args.Length is 2 or 3;
+    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
-    var request = checkDatabase || simulate || report || archiveImport ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var request = checkDatabase || simulate || report || archiveImport || sync ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var syncStart = sync && args.Length == 3 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
     var simulationRequest = simulate ? await SimulationConfiguration.LoadAsync(args[1]) : null;
@@ -50,6 +54,16 @@ try
     builder.Services.AddSingleton(serviceProvider =>
         NpgsqlDataSource.Create(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
     builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddOptions<RestSyncOptions>().Bind(builder.Configuration.GetSection("RestSync"))
+        .Validate(options => options.IsValid(), "Invalid RestSync settings.").ValidateOnStart();
+    builder.Services.AddOptions<ThrottleOptions>().Bind(builder.Configuration.GetSection("Throttle"))
+        .Validate(options => options.IsValid(), "Invalid Throttle policies.").ValidateOnStart();
+    builder.Services.AddSingleton<IRequestThrottle, PostgresRequestThrottle>();
+    builder.Services.AddTransient<SynchronizeRestTail>();
+    builder.Services.AddHttpClient<IRestCandleSource, BinanceRestCandleSource>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+        .AddHttpMessageHandler(services => new ProviderThrottleHandler("BinanceRest", services.GetRequiredService<IRequestThrottle>(),
+            services.GetRequiredService<IOptions<ThrottleOptions>>(), services.GetRequiredService<TimeProvider>()))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     builder.Services.AddOptions<MarketWriterLockOptions>().Bind(builder.Configuration.GetSection("MarketWriterLock"))
         .Validate(options => options.IsValid(), "Invalid MarketWriterLock timeout or poll interval.").ValidateOnStart();
     builder.Services.AddSingleton<IMarketWriterLock, PostgresMarketWriterLock>();
@@ -70,13 +84,17 @@ try
     {
         client.Timeout = Timeout.InfiniteTimeSpan;
         client.DefaultRequestHeaders.UserAgent.ParseAdd("CandleForge/1.0");
-    }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    }).AddHttpMessageHandler(services => new ProviderThrottleHandler("BinanceArchives", services.GetRequiredService<IRequestThrottle>(),
+        services.GetRequiredService<IOptions<ThrottleOptions>>(), services.GetRequiredService<TimeProvider>()))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     builder.Services.AddHttpClient<ICandleSource, CoinbaseCandleSource>(client =>
     {
         client.BaseAddress = new Uri("https://api.coinbase.com/");
         client.Timeout = TimeSpan.FromSeconds(30);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("CandleForge/1.0");
-    });
+    }).AddHttpMessageHandler(services => new ProviderThrottleHandler("Coinbase", services.GetRequiredService<IRequestThrottle>(),
+        services.GetRequiredService<IOptions<ThrottleOptions>>(), services.GetRequiredService<TimeProvider>()))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     builder.Services.AddSingleton<PostgresCandleStore>();
     builder.Services.AddSingleton<ICandleStore>(serviceProvider => serviceProvider.GetRequiredService<PostgresCandleStore>());
     builder.Services.AddSingleton<IImportRecoveryStore, PostgresImportRecoveryStore>();
@@ -113,6 +131,12 @@ try
         {
             await host.Services.GetRequiredService<SimulateStrategy>().ExecuteAsync(simulationRequest!, lifetime.ApplicationStopping);
         }
+        else if (sync)
+        {
+            var result = await host.Services.GetRequiredService<SynchronizeRestTail>().ExecuteAsync(args[1], syncStart, lifetime.ApplicationStopping);
+            Console.WriteLine($"REST sync {result.RunId}: {result.Pages} pages, {result.Candles} observed candles, {result.MissingIntervals} unresolved intervals; completed cutoff {result.Cutoff:O}. Historical coverage is not verified.");
+            exitCode = result.ExitCode;
+        }
         else if (archiveImport || request?.Provider == MarketProviders.BinanceSpot)
         {
             var result = await host.Services.GetRequiredService<ImportBinanceArchives>().ExecuteAsync(
@@ -131,6 +155,11 @@ try
         await host.StopAsync(CancellationToken.None);
     }
     return exitCode;
+}
+catch (SyncBootstrapRequiredException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    return 1;
 }
 catch (WriterLockTimeoutException)
 {

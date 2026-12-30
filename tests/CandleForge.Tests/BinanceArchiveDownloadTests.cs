@@ -427,6 +427,9 @@ public sealed class BinanceArchiveDownloadTests
         var result = await fixture.Downloader.DownloadAsync(fixture.Request, default);
         await result.Artifact!.DisposeAsync();
         Assert.Equal(4, fixture.Handler.Requests.Count);
+        Assert.Equal(4, fixture.Throttle.Costs.Count);
+        Assert.All(fixture.Throttle.Costs, cost => Assert.Equal(("BinanceArchives", 1), cost));
+        Assert.Equal(4, fixture.Throttle.Releases);
     }
 
     [Fact]
@@ -500,6 +503,7 @@ public sealed class BinanceArchiveDownloadTests
         public ManualTime Clock { get; }
         public Handler Handler { get; }
         public BinanceArchiveDownloader Downloader { get; }
+        public RestSyncTests.RecordingThrottle Throttle { get; } = new();
         private readonly HttpClient client;
 
         public Fixture(Action<BinanceArchiveDownloadOptions>? configure = null, DateTimeOffset? now = null)
@@ -508,7 +512,7 @@ public sealed class BinanceArchiveDownloadTests
             Clock = new(now ?? Start.AddDays(3));
             Request = new BinanceArchivePlanner(Clock).Plan(Market()).Single();
             Handler = new() { Respond = (request, _) => Task.FromResult(Response(request)) };
-            client = new(Handler);
+            client = RestSyncTests.ThrottledClient("BinanceArchives", Throttle, Handler);
             var options = new BinanceArchiveDownloadOptions { TemporaryDirectory = DirectoryPath, MaxAttempts = 3, BaseRetryDelay = TimeSpan.Zero };
             configure?.Invoke(options);
             var settings = Options.Create(options);

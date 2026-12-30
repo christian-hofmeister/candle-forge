@@ -13,7 +13,7 @@ public sealed class CoinbaseCandleSource(HttpClient client, TimeProvider timePro
         DateTimeOffset end, CancellationToken cancellationToken)
     {
         if (request.Provider != MarketProviders.Coinbase)
-            throw new ArgumentException("The Coinbase source only supports coinbase-advanced requests. Binance imports are not implemented yet.", nameof(request));
+            throw new ArgumentException("The Coinbase source only supports coinbase-advanced requests.", nameof(request));
         var granularity = request.IntervalSeconds switch
         {
             60 => "ONE_MINUTE", 300 => "FIVE_MINUTE", 900 => "FIFTEEN_MINUTE", 1800 => "THIRTY_MINUTE",
@@ -25,8 +25,6 @@ public sealed class CoinbaseCandleSource(HttpClient client, TimeProvider timePro
 
         for (var attempt = 0; ; attempt++)
         {
-            // A single sequential importer stays comfortably below public rate limits.
-            await Task.Delay(TimeSpan.FromMilliseconds(250), timeProvider, cancellationToken);
             HttpResponseMessage response;
             try
             {
@@ -34,12 +32,10 @@ public sealed class CoinbaseCandleSource(HttpClient client, TimeProvider timePro
             }
             catch (HttpRequestException) when (attempt < 3)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), timeProvider, cancellationToken);
                 continue;
             }
             catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < 3)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), timeProvider, cancellationToken);
                 continue;
             }
 
@@ -54,7 +50,6 @@ public sealed class CoinbaseCandleSource(HttpClient client, TimeProvider timePro
                     // Stop instead of retrying earlier than a long provider-requested delay.
                     if (delay > TimeSpan.FromMinutes(1))
                         throw new HttpRequestException("Coinbase requested a retry delay longer than one minute. Retry the import later.");
-                    await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, timeProvider, cancellationToken);
                     continue;
                 }
                 response.EnsureSuccessStatusCode();

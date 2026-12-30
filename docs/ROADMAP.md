@@ -73,8 +73,8 @@ Only aggregate complete and validated source intervals.
 ## 3. Import and Synchronization
 
 Provide independent console commands for the following target operations. Only the
-existing Coinbase `import` command and explicit Binance archive import are implemented
-today; preserve their compatibility when adding the remaining operations.
+existing Coinbase `import`, explicit Binance archive import and completed-tail `sync`
+commands are implemented today; preserve their compatibility when adding the remaining operations.
 
 | Command | Responsibility |
 | --- | --- |

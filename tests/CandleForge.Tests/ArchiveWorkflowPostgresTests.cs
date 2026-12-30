@@ -197,13 +197,13 @@ public sealed partial class PostgresTests
         new(source, TimeProvider.System, Options.Create(new MarketWriterLockOptions { AcquireTimeout = wait ?? TimeSpan.FromSeconds(5), PollInterval = TimeSpan.FromMilliseconds(20) }),
             Options.Create(new ArchivePersistenceOptions()), NullLogger<PostgresMarketWriterLock>.Instance);
 
-    private static async Task<Process> StartLockWorker(NpgsqlDataSource source)
+    private static async Task<Process> StartLockWorker(NpgsqlDataSource source, string operation = "hold-writer-lock")
     {
         var settings = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!)
         { SearchPath = new NpgsqlConnectionStringBuilder(source.ConnectionString).SearchPath };
         var info = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "TestWorker", "CandleForge.TestWorker.dll"));
-        info.ArgumentList.Add("hold-writer-lock");
+        info.ArgumentList.Add(operation);
         info.Environment["CANDLE_FORGE_TEST_DATABASE"] = settings.ConnectionString;
         var worker = Process.Start(info) ?? throw new InvalidOperationException("Could not start writer test process.");
         try
@@ -299,6 +299,7 @@ public sealed partial class PostgresTests
         {
             public ICandleStore Candles => inner.Candles;
             public IImportRecoveryStore Recovery { get; } = new LostAcknowledgementStore(inner.Recovery);
+            public ISyncProgressStore Sync => inner.Sync;
             public CancellationToken OwnershipLost => inner.OwnershipLost;
             public ValueTask DisposeAsync() => inner.DisposeAsync();
         }

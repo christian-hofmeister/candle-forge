@@ -102,7 +102,7 @@ public sealed class PostgresCandleStore : ICandleStore
         await page.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private static async Task SaveSourceCandlesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task SaveSourceCandlesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         int providerId, ImportRequest request, IReadOnlyList<Candle> candles, CancellationToken cancellationToken)
     {
         if (candles.Count == 0) return;

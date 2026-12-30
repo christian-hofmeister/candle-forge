@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B06 implemented; B07–B11 remain proposed implementation tasks.
+Status: B01–B07 implemented; B08–B11 remain proposed implementation tasks.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,8 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B07 is the next implementation task; B01–B06 contracts, storage, parsing, download,
-bulk persistence and the resumable archive import vertical slice are implemented.
+B08 is the next implementation task; B01–B07 contracts, storage, parsing, download,
+bulk persistence, resumable archive imports and completed-tail REST sync are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -149,7 +149,21 @@ Acceptance criteria:
 - Automated tests cover restart in a partial archive, monthly/daily overlap, no new
   data, changed source identity, a competing writer and graceful cancellation.
 
-## B07 — Synchronize the completed REST tail
+## B07 — Synchronize the completed REST tail (implemented, issue #36)
+
+`sync SYMBOL [BOOTSTRAP_START_UTC]` uses an explicit initial baseline, persisted
+cursor, bounded overlap, captured completed-minute cutoff and fixed REST time pages.
+V6 stores mutable REST observations separately from immutable archive provenance;
+COPY merge, page audit and optimistic cursor commit atomically on the writer session.
+Existing gaps remain visible and conflicting values require explicit repair.
+
+The Application throttle port coordinates typed per-provider/service/scope policies
+through existing PostgreSQL infrastructure across participating processes. Minimum
+spacing, response-lifetime concurrency, weighted windows and shared provider feedback
+apply to Binance REST, archives/checksums and Coinbase attempts/retries. Separate
+service budgets, bounded cancellable waits and stopped-worker policy updates are
+documented in [REST sync and throttle operations](rest-sync.md). Scheduler and
+per-invocation execution budgets remain B10. See STATUS for executed verification.
 
 Acceptance criteria:
 
@@ -161,6 +175,10 @@ Acceptance criteria:
   and locking rules as imports. Synchronization must not conceal older historical gaps.
 - Respect provider rate limits and retry instructions using bounded, cancellable
   waits. Stubbed tests cover empty pages, throttling, transient failures and recovery.
+- Share configurable proactive throttling across provider adapters and instruments:
+  minimum interval, concurrent responses, weighted windows, explicit request costs,
+  normalized usage feedback and durable Retry-After/cooldowns. Shared quota scopes
+  coordinate across processes, separately from market writer locks.
 
 ## B08 — Verify persisted historical data without modifying it
 

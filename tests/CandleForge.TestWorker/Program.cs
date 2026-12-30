@@ -1,6 +1,7 @@
 using CandleForge;
 using CandleForge.Application.Configuration;
 using CandleForge.Application.Contracts;
+using CandleForge.Application.Ports;
 using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -8,10 +9,25 @@ using Npgsql;
 
 try
 {
-    if (args.Length != 1 || args[0] != "hold-writer-lock") return 2;
+    if (args.Length != 1 || args[0] is not ("hold-writer-lock" or "hold-throttle")) return 2;
     var configuration = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE");
     if (string.IsNullOrWhiteSpace(configuration)) return 2;
     await using var source = NpgsqlDataSource.Create(configuration);
+    if (args[0] == "hold-throttle")
+    {
+        IRequestThrottle throttle = new PostgresRequestThrottle(source, TimeProvider.System,
+            Options.Create(new ThrottleOptions()), NullLogger<PostgresRequestThrottle>.Instance);
+        await using var permit = await throttle.AcquireAsync("BinanceRest", 2, default);
+        Console.WriteLine("READY");
+        var line = await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
+        if (line == "cooldown")
+        {
+            await permit.ReportAsync(new(TimeSpan.FromMinutes(5), new Dictionary<int, long>()), default);
+            Console.WriteLine("COOLDOWN");
+            await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
+        }
+        return 0;
+    }
     var writerLock = new PostgresMarketWriterLock(
         source, TimeProvider.System,
         Options.Create(
