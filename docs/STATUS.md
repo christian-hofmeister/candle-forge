@@ -1,6 +1,6 @@
 # Candle Forge – Project Status
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Current Milestone
 
@@ -13,6 +13,12 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 The latest schema is V5, adding metadata audit timestamps alongside the import work.
 
 ## Completed
+
+- Pre-B07 structural refactoring: Application now separates Ports, UseCases, Contracts,
+  Configuration and Exceptions; Infrastructure groups Binance/Coinbase/PostgreSql
+  adapters. All 52 top-level types have matching files and namespace paths. Host,
+  tests, process worker and benchmark imports are updated. Type bodies/SQL/data
+  contracts are unchanged. See [source layout](architecture.md).
 
 - V5: targeted `created_at`/`updated_at` on providers, strategy metadata/configurations,
   simulation runs and import work. PostgreSQL owns real-change timestamps; no-op
@@ -98,6 +104,13 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
 
 ## Architecture Decisions
 
+- Application ports live in `Application/Ports`; concrete adapters live under
+  `Infrastructure/Adapters/{Binance,Coinbase,PostgreSql}`. Paths match namespaces,
+  one top-level Application/Infrastructure type per file. Use cases/supporting page
+  assembly, contracts, options and exceptions have explicit sibling namespaces.
+  CLI/API remain host-owned inbound adapters. No new abstractions or projects are
+  needed for folder organization; the dependency direction remains unchanged.
+
 - Metadata audit timestamps use database wall-clock time and native null-safe row
   comparison excluding audit fields. Creation is immutable after insert; existing
   application-supplied simulation creation times and other domain clocks are retained.
@@ -159,6 +172,13 @@ The latest schema is V5, adding metadata audit timestamps alongside the import w
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- Ports/adapters refactoring (2026-12-30): Release solution build passed with zero
+  warnings/errors; all 325 existing tests passed without skips (300 unit/adapter,
+  25 PostgreSQL). Flyway migrate/validate and competing-process/recovery tests passed
+  on disposable PostgreSQL 19.0; temporary resources were removed. CLI/API publishes
+  and CLI help passed; both artifacts retain V5. All 52 relocated type bodies were
+  compared with the pre-refactor source; migrations and SQL semantics are unchanged.
 
 - V5 audit timestamps (2026-12-29): Release build passed with zero warnings/errors.
   All 325 .NET tests passed without skips, including five new PostgreSQL tests

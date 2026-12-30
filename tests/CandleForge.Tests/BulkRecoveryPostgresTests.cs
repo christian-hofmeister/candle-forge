@@ -1,7 +1,10 @@
 using System.Runtime.CompilerServices;
-using CandleForge.Application;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.Ports;
+using CandleForge.Application.UseCases;
 using CandleForge.Domain;
-using CandleForge.Infrastructure;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Xunit;

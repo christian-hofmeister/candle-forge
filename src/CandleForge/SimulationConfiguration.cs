@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
 
 namespace CandleForge;
 

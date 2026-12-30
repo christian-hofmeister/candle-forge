@@ -1,6 +1,6 @@
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
 using CandleForge.Domain;
-using CandleForge.Infrastructure;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Npgsql;
 using Xunit;
 

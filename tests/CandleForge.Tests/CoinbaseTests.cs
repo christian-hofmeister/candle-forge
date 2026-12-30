@@ -1,6 +1,5 @@
 using System.Net;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge.Infrastructure.Adapters.Coinbase;
 using Xunit;
 
 namespace CandleForge.Tests;

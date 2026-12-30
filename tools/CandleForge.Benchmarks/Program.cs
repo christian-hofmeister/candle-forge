@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using CandleForge.Application;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.UseCases;
 using CandleForge.Domain;
-using CandleForge.Infrastructure;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Options;
 using Npgsql;
 

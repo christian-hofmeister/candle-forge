@@ -1,6 +1,6 @@
 using System.Text.Json;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge.Application.Contracts;
+using CandleForge.Infrastructure.Adapters.Coinbase;
 using Xunit;
 
 namespace CandleForge.Tests;

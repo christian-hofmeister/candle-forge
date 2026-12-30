@@ -1,12 +1,18 @@
 using System.Globalization;
-using CandleForge.Application;
-using CandleForge.Infrastructure;
+using CandleForge;
+using CandleForge.Application.Configuration;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.Exceptions;
+using CandleForge.Application.Ports;
+using CandleForge.Application.UseCases;
+using CandleForge.Infrastructure.Adapters.Binance;
+using CandleForge.Infrastructure.Adapters.Coinbase;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using CandleForge;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {

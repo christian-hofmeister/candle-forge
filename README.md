@@ -31,6 +31,12 @@ The separate API host composes web/authentication concerns; React has separate b
 tooling. Hosts own their configuration and composition roots. Future business endpoints
 should reuse Application use cases, extracting libraries when the host boundary needs them.
 
+Application is organized into `Ports`, `UseCases`, `Contracts`, `Configuration` and
+`Exceptions`. Infrastructure implementations live under `Adapters/Binance`,
+`Adapters/Coinbase` and `Adapters/PostgreSql`, with namespaces matching those folders.
+Top-level types have matching file names, including `ArchiveImportOptions.cs`.
+See [source layout and dependency rules](docs/architecture.md).
+
 The planned browser workflow and shared architecture are described in the
 [admin frontend plan](docs/admin-frontend.md). Authentication is implemented; business
 screens remain future work and the console is the entry point for imports/simulations.
