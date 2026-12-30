@@ -4,14 +4,16 @@ Last updated: 2026-12-30
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. The next implementation task is **B09 — explicit repair**.
+Roadmap milestones **1–8: reliable historical market data infrastructure**. The next implementation task is **B10 — Linux scheduling and restart recovery**.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V7, adding documented coverage and exceptional periods for verification.
+The latest schema is V8, adding repair runs and before/after change records.
 
 ## Completed
+
+- B09: explicit bounded Binance REST repair inserts missing candles and optionally replaces invalid values. Valid conflicts are retained, changes and provenance commit atomically under the series writer lease, and B08 runs again after commit. See [historical repair](historical-repair.md).
 
 - B08: read-only verify command checks a UTC series range using a consistent database snapshot, bounded pages, documented coverage and archive provenance. Unknown coverage is explicit; no candles or checkpoints are changed. See [historical verification](historical-verification.md).
 
@@ -149,7 +151,7 @@ The latest schema is V7, adding documented coverage and exceptional periods for 
 - B06 uses the same physical session for the advisory lock and protected transactions.
   Broken/disposed leases never reopen; normal release unlocks and uncertain release
   evicts the session. Npgsql multiplexing and external transaction-mode poolers are
-  unsupported. Archive, Coinbase and REST sync participate; future repair must
+  unsupported. Archive, Coinbase, REST sync and repair participate; repair must
   use the lease-bound stores too. Processing completion is not verified coverage.
 - REST progress is a processed time cursor, separate from immutable archive offsets
   and verified coverage. Request observations preserve unresolved intervals. Bootstrap
@@ -188,11 +190,13 @@ The latest schema is V7, adding documented coverage and exceptional periods for 
 - Legacy Coinbase writes still execute one command per candle; source-backed imports
   use bounded COPY. Re-measure bulk throughput on the 4-vCPU/8-GB VPS before full history.
 - Legacy Coinbase upserts overwrite stored candle values. Source-backed writes reject
-  conflicts; audited corrections remain B09.
+  conflicts. B09 audits invalid-value replacements only; valid conflicts require manual investigation.
 - Web deployment uses in-place synchronization with migration downtime and no automatic
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B09 (2026-12-30): Release build passed with zero warnings/errors. Three deterministic repair tests and two PostgreSQL repair tests passed using disposable PostgreSQL 19.0 and Flyway V8. All 380 .NET tests passed without skips against disposable PostgreSQL 19.0 with Flyway V8. The temporary container was removed. No live Binance repair or staging deployment was performed.
 
 - B08 (2026-12-30): Release build passed with zero warnings/errors. All 375 .NET tests passed without skips against disposable PostgreSQL 19.0 with Flyway migrations, including four new deterministic verification tests and one read-only PostgreSQL test. Temporary containers were removed. No live market-data ingestion was performed.
 
@@ -252,9 +256,9 @@ The latest schema is V7, adding documented coverage and exceptional periods for 
 
 ## Next Steps
 
-Apply V7 before using the updated binaries; B09 is the next task. Coverage records must be documented and populated separately.
+Apply V8 before using the updated binaries; B10 is the next task. Coverage records must be documented and populated separately.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Verify a bounded archive import and REST sync on the VPS, before scaling ingestion.
+2. Verify a bounded archive import, REST sync and repair on staging before scaling ingestion.
 3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

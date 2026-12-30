@@ -646,3 +646,7 @@ See [database audit timestamp semantics and upgrade tests](docs/database-audit-t
 
 After applying Flyway V7, use the verify command to inspect a completed UTC range.
 Coverage requires documented listing and exception records. See [historical verification](docs/historical-verification.md) for usage and exit codes.
+
+### Explicit historical repair (B09)
+
+Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bounded CLI usage, conflict policy and recovery.

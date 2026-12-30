@@ -219,6 +219,7 @@ public sealed partial class PostgresTests
         public ICandleStore Candles => inner.Candles;
         public IImportRecoveryStore Recovery => inner.Recovery;
         public ISyncProgressStore Sync => new LostSyncAckStore(inner.Sync);
+        public IRepairStore Repair => inner.Repair;
         public CancellationToken OwnershipLost => inner.OwnershipLost;
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }

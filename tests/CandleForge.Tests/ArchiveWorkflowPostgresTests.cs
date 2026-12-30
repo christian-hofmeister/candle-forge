@@ -300,6 +300,7 @@ public sealed partial class PostgresTests
             public ICandleStore Candles => inner.Candles;
             public IImportRecoveryStore Recovery { get; } = new LostAcknowledgementStore(inner.Recovery);
             public ISyncProgressStore Sync => inner.Sync;
+            public IRepairStore Repair => inner.Repair;
             public CancellationToken OwnershipLost => inner.OwnershipLost;
             public ValueTask DisposeAsync() => inner.DisposeAsync();
         }
