@@ -4,15 +4,16 @@ Last updated: 2026-12-30
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. The next
-implementation task is **B08 — read-only historical verification**.
+Roadmap milestones **1–8: reliable historical market data infrastructure**. The next implementation task is **B09 — explicit repair**.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V6, adding REST sync progress/observations and shared throttle state.
+The latest schema is V7, adding documented coverage and exceptional periods for verification.
 
 ## Completed
+
+- B08: read-only verify command checks a UTC series range using a consistent database snapshot, bounded pages, documented coverage and archive provenance. Unknown coverage is explicit; no candles or checkpoints are changed. See [historical verification](historical-verification.md).
 
 - B07 (issue #36): `sync SYMBOL [BOOTSTRAP_START_UTC]` observes completed Binance
   one-minute REST candles in bounded pages to a captured cutoff. Explicit bootstrap,
@@ -172,11 +173,11 @@ The latest schema is V6, adding REST sync progress/observations and shared throt
 ## Known Issues
 
 - Live Binance archive/REST ingestion has not been verified on the VPS. Sync progress
-  records processed ranges; historical coverage verification still requires B08.
+  records processed ranges; verification requires operator-supplied coverage evidence.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
   a requested Coinbase range under a new run ID. Binance uses source-backed replay;
   restart rereads compressed prefixes rather than seeking directly inside ZIP data.
-- Missing intervals are counted during imports, but historical verification, repair,
+- Missing intervals are counted and can be verified; repair,
   series-wide coverage/freshness reports and scheduled synchronization are absent.
 - Shared writer protection requires cooperative lease use and session-affine database
   access. B04 storage limits are per-process; separate processes need separate budgets.
@@ -192,6 +193,8 @@ The latest schema is V6, adding REST sync progress/observations and shared throt
   application/database rollback. Unattended market-data jobs remain B10.
 
 ## Build and Test Status
+
+- B08 (2026-12-30): Release build passed with zero warnings/errors. All 375 .NET tests passed without skips against disposable PostgreSQL 19.0 with Flyway migrations, including four new deterministic verification tests and one read-only PostgreSQL test. Temporary containers were removed. No live market-data ingestion was performed.
 
 - B07 (2026-12-30): all 370 tests passed without skips (330 unit/adapter and
   40 PostgreSQL), including 45 new REST/configuration/throttle/recovery cases.
@@ -249,9 +252,9 @@ The latest schema is V6, adding REST sync progress/observations and shared throt
 
 ## Next Steps
 
-Apply V6 before using the updated binaries; the next historical-data milestone is B08.
+Apply V7 before using the updated binaries; B09 is the next task. Coverage records must be documented and populated separately.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Verify a bounded archive import and REST sync on the VPS, then implement B08 historical verification.
+2. Verify a bounded archive import and REST sync on the VPS, before scaling ingestion.
 3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

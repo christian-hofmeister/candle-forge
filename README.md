@@ -641,3 +641,8 @@ Unknown legacy timestamps remain NULL. Candles, snapshots and immutable audit/ev
 tables retain their current schemas and domain timestamps.
 
 See [database audit timestamp semantics and upgrade tests](docs/database-audit-timestamps.md).
+
+### Read-only historical verification (B08)
+
+After applying Flyway V7, use the verify command to inspect a completed UTC range.
+Coverage requires documented listing and exception records. See [historical verification](docs/historical-verification.md) for usage and exit codes.
