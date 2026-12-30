@@ -42,6 +42,10 @@ public sealed class BinanceArchiveDownloader(HttpClient client, TimeProvider tim
                             ? ArchiveAvailability.NotYetPublished : ArchiveAvailability.Missing, null);
                     await using var body = await response.Content.ReadAsStreamAsync(linked.Token);
                     var hash = await CopyAndHashAsync(body, lease.Stream, response.Content.Headers.ContentLength, linked.Token);
+                    // Release the archive HTTP permit before requesting its checksum,
+                    // including when the configured scope permits only one request.
+                    await body.DisposeAsync();
+                    response.Dispose();
                     var published = await ReadChecksumAsync(request.Origin, linked.Token);
                     if (published is not null && !string.Equals(hash, published, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Published SHA-256 checksum does not match the downloaded archive.");

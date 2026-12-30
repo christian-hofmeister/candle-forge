@@ -17,6 +17,7 @@ internal sealed class TestWriterLock(ICandleStore? candles = null, IImportRecove
     {
         public ICandleStore Candles => candles ?? throw new NotSupportedException();
         public IImportRecoveryStore Recovery => recovery ?? throw new NotSupportedException();
+        public ISyncProgressStore Sync => throw new NotSupportedException();
         public CancellationToken OwnershipLost => CancellationToken.None;
         public ValueTask DisposeAsync() { release(); return ValueTask.CompletedTask; }
     }

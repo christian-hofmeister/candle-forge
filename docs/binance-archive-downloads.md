@@ -1,5 +1,12 @@
 # Binance Spot archive downloads (B04)
 
+B07 adds shared proactive admission to the host's HTTP clients, including every ZIP,
+checksum and retry attempt. Archives use a separate service policy from Spot REST;
+response bodies retain concurrency permits until consumed/disposed. Retry-After also
+publishes a durable scope-wide cooldown. Existing bounded archive backoff/attempts
+remain; the shared absolute cooldown waits only for its outstanding remainder.
+See [throttle policies and cross-process coordination](rest-sync.md#shared-provider-throttle).
+
 `BinanceArchivePlanner` and `IArchiveDownloader` provide source planning, bounded
 HTTP downloads and disposable local artifacts for the B03 parser. They do not
 persist candles/checkpoints or enable the Binance console import command. B05 adds

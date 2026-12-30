@@ -9,9 +9,9 @@ trading are outside the current scope.
 
 The next phase prioritizes reliable historical market data infrastructure, adding
 Binance Spot beside the existing Coinbase importer. Resumable monthly/daily archive
-imports, atomic checkpoints and shared writer protection are implemented. Automatic
-REST synchronization, persisted-history verification, repair and scheduling remain
-planned. Existing simulations, reports and web authentication are retained.
+imports, atomic checkpoints, completed-tail REST synchronization and shared writer
+and traffic protection are implemented. Persisted-history verification, repair and
+scheduling remain planned. Existing simulations, reports and web authentication are retained.
 
 See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
 [prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
@@ -593,6 +593,39 @@ Successful source processing does not certify complete historical coverage.
 See [archive import commands, settings and recovery](docs/archive-import.md) for
 defaults, cleanup, source changes, locking and test details. No live Binance smoke
 test or full-history production import has been performed for this implementation.
+
+### Completed Binance REST synchronization and shared throttle (B07)
+
+Apply Flyway V6, then select an explicit aligned UTC baseline for the first run:
+
+```sh
+dotnet run --project src/CandleForge -- sync BTCUSDT 2025-02-01T00:00:00Z
+dotnet run --project src/CandleForge -- sync BTCUSDT
+```
+
+The first start can also be configured as `RestSync__BootstrapStart`. Later runs
+reload committed progress and replay `RestSync__OverlapMinutes` (default 5, max 1440).
+Each invocation captures one completed-minute cutoff, catches up in bounded pages
+(`RestSync__PageMinutes`, default/max 1000), and atomically saves candles, REST
+observations and cursor. Conflicting stored values fail; missing ranges stay visible.
+Bootstrap is never guessed from the latest stored candle. Existing archive gaps
+remain recorded. Scheduling and per-run execution budgets stay in B10.
+
+Binance REST, archives/checksums and Coinbase HTTP attempts share configurable
+`Throttle:Policies` through PostgreSQL. Separate defaults are `BinanceRest` (cost 2,
+1200 weight/minute), `BinanceArchives` and `Coinbase`; all use 250 ms minimum spacing
+and one concurrent response. `MinimumInterval`, `MaxConcurrency`, `Windows`,
+`RequestCost`, `Scope` and bounded `MaxWait` are configurable per policy. For example,
+`Throttle__Policies__BinanceRest__MinimumInterval=00:00:00.500` sets 500 ms pacing.
+Retry-After/cooldowns are shared across participating processes and never shortened.
+Use the same database/schema, policy settings and scope for workers sharing a quota;
+other programs on the same public IP are outside this coordination. Keep host clocks
+synchronized. Policy changes require the documented stopped-worker rebind procedure.
+
+Sync exit codes: `0` processed without new gaps, `2` no new completed range, `3`
+unresolved intervals, `4` writer-lock timeout, `130` cancelled, `1` failure.
+Processing success does not certify complete historical coverage. See
+[REST synchronization, configuration, throttle guarantees and recovery](docs/rest-sync.md).
 
 ### Metadata audit timestamps (V5)
 

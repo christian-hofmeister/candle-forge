@@ -22,11 +22,16 @@ src/CandleForge/
       IImportRecoveryStore.cs
       IMarketWriterLock.cs
       IMarketWriterLease.cs
+      IRestCandleSource.cs
+      ISyncProgressStore.cs
+      IRequestThrottle.cs
+      IRequestPermit.cs
       ISimulationStore.cs
       ITradeReportReader.cs
     UseCases/
       ImportCandles.cs
       ImportBinanceArchives.cs
+      SynchronizeRestTail.cs
       PersistArchivePages.cs
       SourcePageAssembler.cs
       SimulateStrategy.cs
@@ -61,7 +66,7 @@ Domain organization is retained.
 ## Responsibilities and dependency direction
 
 **Ports** describe external capabilities in Application terminology. They contain
-no HTTP client or Npgsql implementation. All eleven existing outbound interfaces,
+no HTTP client or Npgsql implementation. The outbound interfaces,
 including the writer lease and disposable archive artifact contracts, live here.
 Not every interface needs to be a port, and use cases do not require additional
 inbound interfaces merely to fit a directory scheme.
@@ -87,8 +92,13 @@ Application and Domain never import Infrastructure. Domain does not import Appli
 
 **Hosts** remain the inbound adapters: CLI parsing/composition stays in the console
 root, HTTP/authentication stays in the API project. Register concrete implementations
-in the host composition root using constructor injection. Future B07 synchronization
-should use the existing ports/lease protocol and add adapters here where needed.
+in the host composition root using constructor injection. B07 synchronization uses
+the existing writer-lease protocol and its session-bound `ISyncProgressStore`.
+`IRestCandleSource` returns bounded mutable REST observations, separately from archive
+offsets. `IRequestThrottle` / `IRequestPermit` describe admission and normalized feedback;
+the HTTP handler translates headers and owns response-lifetime permits. Its PostgreSQL
+adapter shares traffic budgets across processes using a separate lock namespace.
+See [REST sync and throttle contracts](rest-sync.md).
 
 ## Compatibility and verification
 

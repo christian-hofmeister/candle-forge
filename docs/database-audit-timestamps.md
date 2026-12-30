@@ -16,6 +16,11 @@ and retain an appropriate backup when applying migrations outside that pipeline.
 | `simulation_runs` | Existing values preserved; default added | Added |
 | `import_work` | Added | Existing values preserved; maintained by PostgreSQL |
 
+V6 adds `sync_progress` as a new mutable workflow table with the same real-change
+`created_at`/`updated_at` trigger. Its revision/cursor remain the recovery contract.
+Append-only `sync_pages` observations instead retain `observed_at` and `committed_at`;
+shared throttle bookkeeping uses its own admission/window/cooldown instants.
+
 These are relatively small metadata/configuration and mutable workflow tables.
 Audit fields do not authorize rewriting retained strategy configurations or versions;
 existing reproducibility and source-identity rules still apply.

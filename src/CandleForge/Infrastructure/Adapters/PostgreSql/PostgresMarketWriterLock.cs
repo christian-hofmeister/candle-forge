@@ -74,6 +74,7 @@ public sealed class PostgresMarketWriterLock(NpgsqlDataSource source, TimeProvid
         private int disposed;
         public ICandleStore Candles { get; }
         public IImportRecoveryStore Recovery { get; }
+        public ISyncProgressStore Sync { get; }
         public CancellationToken OwnershipLost => lost.Token;
 
         public Lease(NpgsqlConnection connection, long key, ImportRequest market, TimeProvider time,
@@ -84,6 +85,7 @@ public sealed class PostgresMarketWriterLock(NpgsqlDataSource source, TimeProvid
             var access = new PostgresConnectionAccess(connection, market, () => disposed == 0 && !lost.IsCancellationRequested);
             Candles = new PostgresCandleStore(access);
             Recovery = new PostgresImportRecoveryStore(access, time, persistence);
+            Sync = new PostgresSyncProgressStore(access);
         }
 
         private void StateChanged(object? sender, StateChangeEventArgs args)
