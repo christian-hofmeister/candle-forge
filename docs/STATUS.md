@@ -13,6 +13,15 @@ The latest schema is V9, adding durable CLI sync attempt outcomes.
 
 ## Completed
 
+- Production archive compatibility fix (issue #51, target v0.2.1): accept either
+  the inclusive final timestamp unit or exact next-minute close boundary in Binance
+  Spot archives. The September 2017 BTCUSDT import stopped at checkpoint 7000
+  on CSV line 8160; the regression fixture uses that original record. Preserve
+  duplicate checks, cutoff and recovery semantics. CLI diagnostics expose fixed
+  record validation reasons and sanitized public archive context. Local Release
+  build and 350 unit/adapter tests passed. PostgreSQL integration and production
+  checkpoint resume still require verification (local Docker engine unavailable).
+
 - B11 implementation: JSON status command with automatic or explicit verification scope,
   shared repeatable-read metadata and verification, nullable completeness, freshness and
   sync outcome, and separate daily status timers. V9 tracks new sync invocations.

@@ -49,8 +49,11 @@ Decimals use an unsigned invariant fixed-point representation. Overflow, underfl
 or rounding that would change the numeric value fail explicitly. Additional trailing
 fractional zeros are allowed when the numeric value remains exactly representable.
 
-Opening times must align to UTC minutes. Closing times are inclusive and must equal
-the following minute minus one source timestamp unit (one millisecond or microsecond).
+Opening times must align to UTC minutes. Closing times must equal the following
+minute minus one source timestamp unit (one millisecond or microsecond), or the
+exact following minute boundary. The latter occurs in the September 2017 BTCUSDT
+Spot monthly archive. The original source close timestamp remains part of duplicate
+comparison; the exclusive completion cutoff and candle identity remain unchanged.
 Domain OHLC rules apply; all quantity fields are nonnegative and trade counts are
 nonnegative integers. Zero-volume candles are valid.
 
@@ -79,7 +82,11 @@ emitted non-final batches; it must never be treated as successful source complet
 
 Cancellation is checked during reading, parsing and iterator resumption. Errors carry
 the source, CSV entry and zero-based data-record position where available. Entry or
-directory failures have source-level context. The parser never advances a persisted
+directory failures have source-level context. CLI failure diagnostics include a
+zero-based record offset and fixed validation reason for record failures, plus
+public Binance archive identifiers when their format is recognized. Untrusted
+source names, entry names and raw exception messages are excluded from CLI output.
+The parser never advances a persisted
 checkpoint or marks import work complete.
 
 These are source batches, not `SourceImportPage` persistence pages. The B05 assembler
