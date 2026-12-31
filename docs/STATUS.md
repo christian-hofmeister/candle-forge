@@ -109,6 +109,15 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Work in Progress
 
+- Jenkins now packages the market-data CLI and its verification and repair scripts.
+  Eligible staging and release builds deploy a versioned directory and switch the
+  active symlink after a CLI help check. The one-time VPS directory conversion
+  and live Jenkins deployment remain to be verified. Systemd units and secrets
+  remain administrator-managed. See [Jenkins setup](jenkins.md#market-data-deployment).
+  The local CLI Release build and portable publish/help check passed. Bash execution
+  was blocked by the Windows sandbox, so the Linux deployment script and Jenkins
+  pipeline still require verification on the agent.
+
 - B10 now provides separate staging and production systemd templates and
   environment examples. Existing staging timers still use the original names
   until the documented migration is performed. Production templates have not

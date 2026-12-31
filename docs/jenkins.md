@@ -2,7 +2,7 @@
 
 The root `Jenkinsfile` builds and tests every discovered branch or pull request and
 archives a framework-dependent console release package. After successful verification,
-`develop` deploys the API and frontend to staging. Release tags matching `vMAJOR.MINOR.PATCH`
+`develop` deploys the API, frontend and market-data CLI to staging. Release tags matching `vMAJOR.MINOR.PATCH`
 (for example `v1.0.0`) deploy to production only if their commit is on `origin/main`.
 Other branches and pull requests do not deploy. Both deployment targets run Flyway
 `migrate` and `validate` before installing and starting the new API version.
@@ -242,6 +242,62 @@ If synchronization or startup fails, inspect the service and database compatibil
 before redeploying a known-good revision. Database migrations are not automatically undone.
 A failed API health check prevents the frontend deployment. A failed public
 check fails the build but does not undo files already deployed. No Nginx reload is needed.
+
+## Market-data deployment
+
+After web deployment (including Flyway), the same eligible build deploys the
+published CLI and the verification and repair scripts. The framework-dependent
+package is portable; the VPS needs the matching .NET runtime. The agent runs
+locally on the VPS and needs no SSH or SCP credentials.
+
+| Trigger | Active directory | Release directory |
+| --- | --- | --- |
+| `develop` | `/opt/candleforge-staging/market-data` | `/opt/candleforge-staging/market-data-releases` |
+| Eligible release tag | `/opt/candleforge/market-data` | `/opt/candleforge/market-data-releases` |
+
+The script copies into a new release directory, checks CLI help and atomically
+switches the active symlink. Previous releases are retained for manual rollback.
+Failed copies or checks leave the active link unchanged. Remove unused releases
+manually only after checking that no jobs use them. A running job may span a
+deployment, so avoid switching versions during long imports. Web and CLI deployment
+are separate operations. If CLI deployment fails, the web deployment and any
+committed migrations remain in place.
+
+### One-time VPS preparation
+
+Install the systemd units from the reviewed `deploy/systemd/staging` and
+`deploy/systemd/production` templates as described in [Linux scheduling](linux-market-data.md).
+Unit files and environment secrets remain administrator-managed. Jenkins does not
+enable timers, run imports, or modify the environment files. Reinstall reviewed
+unit templates and run `systemctl daemon-reload` when units change.
+
+The web deployment already requires the agent to own both `/opt/candleforge*`
+deployment base directories and their deployment locks. Ensure `rsync`, `flock`
+and the matching `dotnet` are on the agent's PATH. Convert an existing manual
+CLI directory to a symlink once, in a maintenance window. Pause the environment's
+timers and wait for its market-data services to finish before moving files.
+The following example assumes the existing staging directory is a real directory
+and no `manual-initial` release exists.
+
+```bash
+base=/opt/candleforge-staging
+sudo test -d "$base/market-data" && sudo test ! -L "$base/market-data" &&
+sudo test ! -e "$base/market-data-releases/manual-initial" &&
+sudo install -d -o jenkins-agent -g jenkins-agent -m 755 "$base/market-data-releases" &&
+sudo mv "$base/market-data" "$base/market-data-releases/manual-initial" &&
+sudo ln -s "$base/market-data-releases/manual-initial" "$base/market-data"
+```
+
+Repeat with `base=/opt/candleforge` for production if its manual directory
+exists. If there is no existing directory, install the release parent and place
+an initial CLI release there before creating the link. Verify the service users
+can traverse and read the initial release. Resume only the timers that were
+previously enabled. The Jenkins account must own the base directory so it can
+replace the symlink; service accounts need read access only.
+
+Verify a successful `develop` deployment and the active link on staging before
+creating a new production release tag. The pipeline does not perform a historical
+import or bootstrap production synchronization.
 
 ## Verification
 
