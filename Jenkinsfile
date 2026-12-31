@@ -89,6 +89,7 @@ pipeline {
                     commit=$(git rev-parse HEAD)
                     dotnet publish src/CandleForge/CandleForge.csproj --configuration Release \
                         --no-restore --self-contained false --output artifacts/publish
+                    cp deploy/systemd/verify-window.sh deploy/systemd/repair-window.py artifacts/publish/
                     printf '%s\\n' "$commit" > artifacts/publish/COMMIT
                     tar -czf "artifacts/candle-forge-${commit}.tar.gz" -C artifacts/publish .
                 '''
@@ -145,6 +146,9 @@ pipeline {
                         withEnv(["DEPLOYMENT_ENVIRONMENT=${deploymentEnvironment}"]) {
                             sh 'bash ci/deploy-web.sh "$DEPLOYMENT_ENVIRONMENT"'
                         }
+                    }
+                    withEnv(["DEPLOYMENT_ENVIRONMENT=${deploymentEnvironment}"]) {
+                        sh 'bash ci/deploy-market-data.sh "$DEPLOYMENT_ENVIRONMENT"'
                     }
                 }
             }

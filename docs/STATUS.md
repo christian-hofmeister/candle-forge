@@ -1,10 +1,10 @@
 # Candle Forge – Project Status
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. The next implementation task is **B10 — Linux scheduling and restart recovery**.
+Roadmap milestones **1–8: reliable historical market data infrastructure**. **B10 — Linux scheduling and restart recovery** is in progress. Staging units and scripts are available; daily runs and coverage evidence still need validation.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
@@ -109,6 +109,34 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Work in Progress
 
+- Production deployment paths now use `/opt/candleforge-production` in Jenkins
+  scripts and production systemd templates. Existing VPS services require a
+  coordinated path migration before deploying this revision. See
+  [Jenkins setup](jenkins.md#migrating-an-existing-production-directory).
+  VPS migration and Linux deployment verification are pending.
+
+- Jenkins now packages the market-data CLI and its verification and repair scripts.
+  Eligible staging and release builds deploy a versioned directory and switch the
+  active symlink after a CLI help check. The one-time VPS directory conversion
+  and live Jenkins deployment remain to be verified. Systemd units and secrets
+  remain administrator-managed. See [Jenkins setup](jenkins.md#market-data-deployment).
+  The local CLI Release build and portable publish/help check passed. Bash execution
+  was blocked by the Windows sandbox, so the Linux deployment script and Jenkins
+  pipeline still require verification on the agent.
+
+- B10 now provides separate staging and production systemd templates and
+  environment examples. Existing staging timers still use the original names
+  until the documented migration is performed. Production templates have not
+  been deployed. See [Linux scheduling](linux-market-data.md).
+
+- B10: staging runs the BTCUSDT sync timer every five minutes and has daily
+  verify and repair timers enabled. A bounded pause and recovery advanced the
+  cursor from 09:35 to 09:56 UTC on 2026-12-31. A database query confirmed no
+  missing minutes from 09:35 through 09:55. Verify and repair returned 2 for
+  unknown coverage, and no repair was made. Observe the daily timer runs and
+  document coverage before production rollout. Multi-day outages require
+  explicit verification of missed days. See [Linux scheduling](linux-market-data.md).
+
 - Deployment code is complete; provision `candleforge-staging-flyway` and
   `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
   staging deployment before releasing a new production tag. This has not been run on the VPS.
@@ -179,8 +207,8 @@ The latest schema is V8, adding repair runs and before/after change records.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
   a requested Coinbase range under a new run ID. Binance uses source-backed replay;
   restart rereads compressed prefixes rather than seeking directly inside ZIP data.
-- Missing intervals are counted and can be verified; repair,
-  series-wide coverage/freshness reports and scheduled synchronization are absent.
+- Missing intervals can be verified and repaired. Series-wide status reports
+  remain B11. Scheduled daily jobs need documented coverage to return success.
 - Shared writer protection requires cooperative lease use and session-affine database
   access. B04 storage limits are per-process; separate processes need separate budgets.
   No authoritative listing-history discovery or machine-wide temporary-storage quota exists.
@@ -192,7 +220,7 @@ The latest schema is V8, adding repair runs and before/after change records.
 - Legacy Coinbase upserts overwrite stored candle values. Source-backed writes reject
   conflicts. B09 audits invalid-value replacements only; valid conflicts require manual investigation.
 - Web deployment uses in-place synchronization with migration downtime and no automatic
-  application/database rollback. Unattended market-data jobs remain B10.
+  application/database rollback. Market data scheduling is currently staged only.
 
 ## Build and Test Status
 
@@ -256,9 +284,10 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Next Steps
 
-Apply V8 before using the updated binaries; B10 is the next task. Coverage records must be documented and populated separately.
+Apply V8 before using the updated binaries. Finish B10 staging validation and
+document coverage records before production scheduling.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Verify a bounded archive import, REST sync and repair on staging before scaling ingestion.
+2. Observe the daily verify and repair runs and verify a bounded archive import on staging.
 3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
 4. Verify a bounded end-to-end archive import before any full-history ingestion.

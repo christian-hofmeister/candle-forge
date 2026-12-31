@@ -2,7 +2,7 @@
 
 The root `Jenkinsfile` builds and tests every discovered branch or pull request and
 archives a framework-dependent console release package. After successful verification,
-`develop` deploys the API and frontend to staging. Release tags matching `vMAJOR.MINOR.PATCH`
+`develop` deploys the API, frontend and market-data CLI to staging. Release tags matching `vMAJOR.MINOR.PATCH`
 (for example `v1.0.0`) deploy to production only if their commit is on `origin/main`.
 Other branches and pull requests do not deploy. Both deployment targets run Flyway
 `migrate` and `validate` before installing and starting the new API version.
@@ -105,19 +105,19 @@ is used. `ci/deploy-web.sh` uses these fixed destinations:
 | Trigger | API directory | Frontend directory | systemd service | API binding |
 | --- | --- | --- | --- | --- |
 | `develop` | `/opt/candleforge-staging/api` | `/var/www/candleforge-staging` | `candleforge-staging-api.service` | `127.0.0.1:5081` |
-| `v1.0.0` and other version tags on main | `/opt/candleforge/api` | `/var/www/candleforge` | `candleforge-api.service` | `127.0.0.1:5080` |
+| `v1.0.0` and other version tags on main | `/opt/candleforge-production/api` | `/var/www/candleforge` | `candleforge-api.service` | `127.0.0.1:5080` |
 
 Provision these directories once, owned by the agent account (`jenkins-agent` on this VPS):
 
 ```bash
-sudo mkdir -p /opt/candleforge/api /opt/candleforge-staging/api \
+sudo mkdir -p /opt/candleforge-production/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
-sudo chown jenkins-agent:jenkins-agent /opt/candleforge /opt/candleforge-staging
-sudo chown -R jenkins-agent:www-data /opt/candleforge/api /opt/candleforge-staging/api \
+sudo chown jenkins-agent:jenkins-agent /opt/candleforge-production /opt/candleforge-staging
+sudo chown -R jenkins-agent:www-data /opt/candleforge-production/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
 sudo setfacl -m u:jenkins-agent:--x /var/www
-sudo chmod 755 /opt/candleforge /opt/candleforge-staging \
-    /opt/candleforge/api /opt/candleforge-staging/api \
+sudo chmod 755 /opt/candleforge-production /opt/candleforge-staging \
+    /opt/candleforge-production/api /opt/candleforge-staging/api \
     /var/www/candleforge /var/www/candleforge-staging
 ```
 
@@ -148,7 +148,7 @@ WantedBy=multi-user.target
 ```
 
 Verify the `dotnet` path on the VPS. Create the production unit similarly, using
-`candleforge-api.service`, user `candleforge`, `/opt/candleforge/api`, port 5080 and
+`candleforge-api.service`, user `candleforge`, `/opt/candleforge-production/api`, port 5080 and
 `ASPNETCORE_ENVIRONMENT=Production`. Run `sudo systemctl daemon-reload` and enable
 both services. The first deployment supplies their executable files.
 
@@ -242,6 +242,80 @@ If synchronization or startup fails, inspect the service and database compatibil
 before redeploying a known-good revision. Database migrations are not automatically undone.
 A failed API health check prevents the frontend deployment. A failed public
 check fails the build but does not undo files already deployed. No Nginx reload is needed.
+
+## Market-data deployment
+
+After web deployment (including Flyway), the same eligible build deploys the
+published CLI and the verification and repair scripts. The framework-dependent
+package is portable; the VPS needs the matching .NET runtime. The agent runs
+locally on the VPS and needs no SSH or SCP credentials.
+
+| Trigger | Active directory | Release directory |
+| --- | --- | --- |
+| `develop` | `/opt/candleforge-staging/market-data` | `/opt/candleforge-staging/market-data-releases` |
+| Eligible release tag | `/opt/candleforge-production/market-data` | `/opt/candleforge-production/market-data-releases` |
+
+The script copies into a new release directory, checks CLI help and atomically
+switches the active symlink. Previous releases are retained for manual rollback.
+Failed copies or checks leave the active link unchanged. Remove unused releases
+manually only after checking that no jobs use them. A running job may span a
+deployment, so avoid switching versions during long imports. Web and CLI deployment
+are separate operations. If CLI deployment fails, the web deployment and any
+committed migrations remain in place.
+
+### One-time VPS preparation
+
+Install the systemd units from the reviewed `deploy/systemd/staging` and
+`deploy/systemd/production` templates as described in [Linux scheduling](linux-market-data.md).
+Unit files and environment secrets remain administrator-managed. Jenkins does not
+enable timers, run imports, or modify the environment files. Reinstall reviewed
+unit templates and run `systemctl daemon-reload` when units change.
+
+The web deployment already requires the agent to own
+`/opt/candleforge-staging` and `/opt/candleforge-production` and their deployment
+locks. Ensure `rsync`, `flock`
+and the matching `dotnet` are on the agent's PATH. Convert an existing manual
+CLI directory to a symlink once, in a maintenance window. Pause the environment's
+timers and wait for its market-data services to finish before moving files.
+The following example assumes the existing staging directory is a real directory
+and no `manual-initial` release exists.
+
+```bash
+base=/opt/candleforge-staging
+sudo test -d "$base/market-data" && sudo test ! -L "$base/market-data" &&
+sudo test ! -e "$base/market-data-releases/manual-initial" &&
+sudo install -d -o jenkins-agent -g jenkins-agent -m 755 "$base/market-data-releases" &&
+sudo mv "$base/market-data" "$base/market-data-releases/manual-initial" &&
+sudo ln -s "$base/market-data-releases/manual-initial" "$base/market-data"
+```
+
+Repeat with `base=/opt/candleforge-production` for production if its manual directory
+exists. If there is no existing directory, install the release parent and place
+an initial CLI release there before creating the link. Verify the service users
+can traverse and read the initial release. Resume only the timers that were
+previously enabled. The Jenkins account must own the base directory so it can
+replace the symlink; service accounts need read access only.
+
+### Migrating an existing production directory
+
+Older installations may still use `/opt/candleforge`. Before deploying this
+pipeline, inspect the production API unit with `systemctl cat candleforge-api.service`
+and inventory the directory and any production market-data units. Plan a
+maintenance window, stop affected timers and wait for running jobs to finish.
+Stop the API before copying or relocating its files. Prepare
+`/opt/candleforge-production` with the permissions above and transfer the
+deployment files. Update the API unit's `WorkingDirectory` and `ExecStart` to
+the new path, and install the matching production market-data templates if used.
+Check any absolute symlink targets in `market-data` and
+`market-data-releases` after copying. Run `systemctl daemon-reload`, start
+the API, verify its health and the CLI, then restore previously enabled timers.
+Keep the old directory until verification succeeds. The PostgreSQL directory
+`/opt/candleforge-postgres`, database names, environment files and
+`/var/www/candleforge` are unaffected by this path change.
+
+Verify a successful `develop` deployment and the active link on staging before
+creating a new production release tag. The pipeline does not perform a historical
+import or bootstrap production synchronization.
 
 ## Verification
 

@@ -650,3 +650,8 @@ Coverage requires documented listing and exception records. See [historical veri
 ### Explicit historical repair (B09)
 
 Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bounded CLI usage, conflict policy and recovery.
+
+### Linux scheduling (B10)
+
+See [Linux market data scheduling](docs/linux-market-data.md) for staging units,
+configuration and recovery procedures.
