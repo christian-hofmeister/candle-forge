@@ -13,7 +13,7 @@ case "${1:-}" in
         public_url=https://candleforge-staging.blackwidow.work
         ;;
     production)
-        api_dir=/opt/candleforge/api
+        api_dir=/opt/candleforge-production/api
         frontend_dir=/var/www/candleforge
         service=candleforge-api.service
         api_url=http://127.0.0.1:5080

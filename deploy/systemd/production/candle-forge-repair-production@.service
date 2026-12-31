@@ -8,12 +8,12 @@ Type=oneshot
 User=candleforge-production-data
 Group=candleforge-production-data
 
-WorkingDirectory=/opt/candleforge/market-data
+WorkingDirectory=/opt/candleforge-production/market-data
 EnvironmentFile=/etc/candleforge-production/market-data.env
 Environment=DOTNET_ROOT=/opt/dotnet/current
-Environment=CANDLEFORGE_CLI=/opt/candleforge/market-data/CandleForge.dll
+Environment=CANDLEFORGE_CLI=/opt/candleforge-production/market-data/CandleForge.dll
 
-ExecStart=/usr/bin/python3 /opt/candleforge/market-data/repair-window.py %i
+ExecStart=/usr/bin/python3 /opt/candleforge-production/market-data/repair-window.py %i
 
 TimeoutStartSec=30min
 MemoryMax=512M

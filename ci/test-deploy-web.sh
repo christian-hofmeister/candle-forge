@@ -18,7 +18,7 @@ mkdir -p "$fixture/bin" "$fixture/work/artifacts/api/database/migrations" \
     "$fixture/staging-ui" "$fixture/production-ui"
 
 sed -e "s|/opt/candleforge-staging/api|$fixture/staging/api|g" \
-    -e "s|/opt/candleforge/api|$fixture/production/api|g" \
+    -e "s|/opt/candleforge-production/api|$fixture/production/api|g" \
     -e "s|/var/www/candleforge-staging|$fixture/staging-ui|g" \
     -e "s|/var/www/candleforge|$fixture/production-ui|g" \
     "$repository/ci/deploy-web.sh" > "$fixture/deploy-web.sh"

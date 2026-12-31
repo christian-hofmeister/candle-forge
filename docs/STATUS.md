@@ -109,6 +109,12 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Work in Progress
 
+- Production deployment paths now use `/opt/candleforge-production` in Jenkins
+  scripts and production systemd templates. Existing VPS services require a
+  coordinated path migration before deploying this revision. See
+  [Jenkins setup](jenkins.md#migrating-an-existing-production-directory).
+  VPS migration and Linux deployment verification are pending.
+
 - Jenkins now packages the market-data CLI and its verification and repair scripts.
   Eligible staging and release builds deploy a versioned directory and switch the
   active symlink after a CLI help check. The one-time VPS directory conversion

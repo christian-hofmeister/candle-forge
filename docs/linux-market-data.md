@@ -7,7 +7,7 @@ such as BTCUSDT. Both environments use the shared scripts in `deploy/systemd`.
 | Setting | Staging | Production |
 | --- | --- | --- |
 | Unit suffix | -staging | -production |
-| CLI directory | /opt/candleforge-staging/market-data | /opt/candleforge/market-data |
+| CLI directory | /opt/candleforge-staging/market-data | /opt/candleforge-production/market-data |
 | Environment file | /etc/candleforge-staging/market-data.env | /etc/candleforge-production/market-data.env |
 | Linux account | candleforge-data | candleforge-production-data |
 | Database | candleforge_staging | candleforge |

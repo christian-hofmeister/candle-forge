@@ -3,7 +3,7 @@ set -euo pipefail
 
 case "${1:-}" in
     staging) base=/opt/candleforge-staging ;;
-    production) base=/opt/candleforge ;;
+    production) base=/opt/candleforge-production ;;
     *) echo 'Usage: deploy-market-data.sh staging|production' >&2; exit 1 ;;
 esac
 
