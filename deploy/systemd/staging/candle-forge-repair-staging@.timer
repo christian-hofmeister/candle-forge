@@ -4,7 +4,7 @@ Description=Candle Forge Staging daily repair timer for %i
 [Timer]
 OnCalendar=*-*-* 02:45:00 UTC
 Persistent=true
-Unit=candle-forge-repair@%i.service
+Unit=candle-forge-repair-staging@%i.service
 
 [Install]
 WantedBy=timers.target

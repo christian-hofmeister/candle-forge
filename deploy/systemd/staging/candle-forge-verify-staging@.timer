@@ -4,7 +4,7 @@ Description=Candle Forge Staging daily verification timer for %i
 [Timer]
 OnCalendar=*-*-* 02:15:00 UTC
 Persistent=true
-Unit=candle-forge-verify@%i.service
+Unit=candle-forge-verify-staging@%i.service
 
 [Install]
 WantedBy=timers.target

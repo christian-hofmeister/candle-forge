@@ -214,9 +214,11 @@ See [historical repair](historical-repair.md) for the CLI and conflict policy.
 
 ## B10 — Schedule the pipeline on Linux
 
-Staging units and scripts are in `deploy/systemd`. The bounded sync recovery
-test passed. Daily runs and documented coverage remain to be verified before
-production scheduling. See [Linux scheduling](linux-market-data.md).
+Staging and production units are in `deploy/systemd/staging` and
+`deploy/systemd/production`. Shared scripts remain in `deploy/systemd`.
+The bounded sync recovery test passed using the original staging unit names.
+Migration to the named units, daily runs and documented coverage remain to be
+verified before production scheduling. See [Linux scheduling](linux-market-data.md).
 
 Acceptance criteria:
 

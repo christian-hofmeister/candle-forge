@@ -109,6 +109,11 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Work in Progress
 
+- B10 now provides separate staging and production systemd templates and
+  environment examples. Existing staging timers still use the original names
+  until the documented migration is performed. Production templates have not
+  been deployed. See [Linux scheduling](linux-market-data.md).
+
 - B10: staging runs the BTCUSDT sync timer every five minutes and has daily
   verify and repair timers enabled. A bounded pause and recovery advanced the
   cursor from 09:35 to 09:56 UTC on 2026-12-31. A database query confirmed no

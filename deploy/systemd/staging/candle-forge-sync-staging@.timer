@@ -5,7 +5,7 @@ Description=Candle Forge Staging REST sync timer for %i
 OnCalendar=*-*-* *:00/5:00 UTC
 Persistent=true
 AccuracySec=1s
-Unit=candle-forge-sync@%i.service
+Unit=candle-forge-sync-staging@%i.service
 
 [Install]
 WantedBy=timers.target

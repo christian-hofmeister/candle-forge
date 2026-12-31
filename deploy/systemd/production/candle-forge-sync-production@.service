@@ -1,0 +1,24 @@
+[Unit]
+Description=Candle Forge Production REST sync for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=candleforge-production-data
+Group=candleforge-production-data
+
+WorkingDirectory=/opt/candleforge/market-data
+EnvironmentFile=/etc/candleforge-production/market-data.env
+Environment=DOTNET_ROOT=/opt/dotnet/current
+
+ExecStart=/opt/dotnet/current/dotnet /opt/candleforge/market-data/CandleForge.dll sync %i
+
+TimeoutStartSec=15min
+MemoryMax=512M
+CPUQuota=50%
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

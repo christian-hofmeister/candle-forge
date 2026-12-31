@@ -1,0 +1,10 @@
+[Unit]
+Description=Candle Forge Production daily verification timer for %i
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+Unit=candle-forge-verify-production@%i.service
+
+[Install]
+WantedBy=timers.target
