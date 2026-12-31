@@ -1,4 +1,6 @@
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.Ports;
+using CandleForge.Application.UseCases;
 using CandleForge.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;

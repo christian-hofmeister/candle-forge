@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=24.15.0 <25", "npm": ">=11 <12" },
   "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"

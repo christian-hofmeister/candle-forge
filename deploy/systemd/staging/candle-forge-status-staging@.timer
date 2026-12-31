@@ -1,0 +1,10 @@
+[Unit]
+Description=Candle Forge Staging daily market data quality report timer for %i
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+Unit=candle-forge-status-staging@%i.service
+
+[Install]
+WantedBy=timers.target

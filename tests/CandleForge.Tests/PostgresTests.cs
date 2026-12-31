@@ -1,14 +1,61 @@
-using CandleForge.Application;
-using CandleForge.Domain;
-using CandleForge.Infrastructure;
-using Npgsql;
 using System.Diagnostics;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.UseCases;
+using CandleForge.Domain;
+using CandleForge.Infrastructure.Adapters.PostgreSql;
+using Npgsql;
 using Xunit;
 
 namespace CandleForge.Tests;
 
-public sealed class PostgresTests
+public sealed partial class PostgresTests
 {
+    [PostgresFact]
+    public async Task ProviderAndQuoteAssetIsolation()
+    {
+        var schema = "test_" + Guid.NewGuid().ToString("N");
+        var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!;
+        await using var admin = NpgsqlDataSource.Create(connectionString);
+        try
+        {
+            await MigrateAsync(schema);
+            var settings = new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema };
+            await using var dataSource = NpgsqlDataSource.Create(settings.ConnectionString);
+            var start = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var coinbase = new ImportRequest("BTC-EUR", 60, start, start.AddMinutes(1));
+            var binance = new ImportRequest("BTCEUR", 60, start, coinbase.End, MarketProviders.BinanceSpot);
+            var usdt = new ImportRequest("BTCUSDT", 60, start, coinbase.End, MarketProviders.BinanceSpot);
+            var candles = new PostgresCandleStore(dataSource);
+            await candles.SavePageAsync(coinbase, Guid.NewGuid(), start, coinbase.End, [new(start, 10, 10, 10, 10, 0)], 0, default);
+            await candles.SavePageAsync(binance, Guid.NewGuid(), start, binance.End, [new(start, 20, 20, 20, 20, 0)], 0, default);
+            await candles.SavePageAsync(usdt, Guid.NewGuid(), start, usdt.End, [new(start, 30, 30, 30, 30, 0)], 0, default);
+            // Deliberately seed identical instrument text under a second provider to exercise the provider predicate.
+            await using (var seed = dataSource.CreateCommand("""
+                INSERT INTO candles(provider_id, instrument, interval_seconds, open_time, open, high, low, close, volume)
+                SELECT p.id, 'BTCEUR', 60, '2025-01-01Z', 99, 99, 99, 99, 0 FROM providers p WHERE p.code = 'coinbase-advanced'
+                """))
+                await seed.ExecuteNonQueryAsync();
+            await candles.SavePageAsync(binance, Guid.NewGuid(), start, binance.End, [new(start, 21, 21, 21, 21, 0)], 0, default);
+            await using (var preserved = dataSource.CreateCommand("SELECT close FROM candles c JOIN providers p ON p.id = c.provider_id WHERE p.code = 'coinbase-advanced' AND c.instrument = 'BTCEUR'"))
+                Assert.Equal(99m, await preserved.ExecuteScalarAsync());
+            var simulations = new PostgresSimulationStore(dataSource);
+            foreach (var (market, price) in new[] { (coinbase, 10m), (binance, 21m), (usdt, 30m) })
+            {
+                var snapshot = await simulations.StartAsync(new(market, 1000, new BreakoutParameters(1, 1, 50)), start.AddDays(1), default);
+                Assert.Equal(price, Assert.Single(snapshot.Candles).Close);
+            }
+            // A quote asset without imported coverage must not fall back to another series.
+            var absent = new ImportRequest("BTCGBP", 60, start, binance.End, MarketProviders.BinanceSpot);
+            var empty = await simulations.StartAsync(new(absent, 1000, new BreakoutParameters(1, 1, 50)), start.AddDays(1), default);
+            Assert.Empty(empty.Candles);
+        }
+        finally
+        {
+            await using var drop = admin.CreateCommand($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+            await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     [PostgresFact]
     public async Task MigrationIdempotencyAndPageRollback()
     {

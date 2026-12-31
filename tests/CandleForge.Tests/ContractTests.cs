@@ -1,5 +1,5 @@
 using System.Text.Json;
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
 using CandleForge.Domain;
 using Xunit;
 

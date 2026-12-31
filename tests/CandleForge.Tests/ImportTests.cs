@@ -1,4 +1,6 @@
-using CandleForge.Application;
+using CandleForge.Application.Contracts;
+using CandleForge.Application.Ports;
+using CandleForge.Application.UseCases;
 using CandleForge.Domain;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -53,7 +55,7 @@ public sealed class ImportTests
     public async Task RejectsUnfinishedCandles()
     {
         var source = new Source((_, _) => []);
-        var importer = new ImportCandles(source, new Store(), new FixedTime(Start.AddSeconds(30)), NullLogger<ImportCandles>.Instance);
+        var importer = new ImportCandles(source, new TestWriterLock(new Store()), new FixedTime(Start.AddSeconds(30)), NullLogger<ImportCandles>.Instance);
         await Assert.ThrowsAsync<ArgumentException>(() => importer.ExecuteAsync(new("BTC-EUR", 60, Start, Start.AddMinutes(1)), default));
         Assert.Empty(source.Ranges);
     }
@@ -84,7 +86,7 @@ public sealed class ImportTests
 
     private static Candle CandleAt(DateTimeOffset time) => new(time, 1, 2, 1, 2, 0);
     private static ImportCandles Importer(Source source, Store store) =>
-        new(source, store, new FixedTime(Start.AddYears(1)), NullLogger<ImportCandles>.Instance);
+        new(source, new TestWriterLock(store), new FixedTime(Start.AddYears(1)), NullLogger<ImportCandles>.Instance);
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {

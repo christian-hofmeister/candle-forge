@@ -1,0 +1,10 @@
+[Unit]
+Description=Candle Forge Production daily repair timer for %i
+
+[Timer]
+OnCalendar=*-*-* 02:45:00 UTC
+Persistent=true
+Unit=candle-forge-repair-production@%i.service
+
+[Install]
+WantedBy=timers.target

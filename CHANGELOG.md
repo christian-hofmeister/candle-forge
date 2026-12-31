@@ -5,6 +5,19 @@ releases; strategy versions and API document versions are tracked separately.
 
 ## [Unreleased]
 
+### Added
+
+- Automatic Flyway migration and validation before staging/production API deployment,
+  with environment-specific Jenkins secret-file credentials and deployment failure tests.
+- Optional local HTTPS through Vite, Development API launch settings and User Secrets
+  support for Microsoft login/logout testing directly in feature branches.
+- Microsoft sign-in and CSRF-protected sign-out controls in the React frontend,
+  with signed-out, approved administrator and unapproved account states.
+- Session status refresh on browser focus/page restoration, retry actions for API
+  failures and expired-session handling during sign-out.
+- Deterministic frontend authentication tests using Node's built-in test runner,
+  included in the Jenkins frontend stage.
+
 ## [0.1.1] - 2026-12-27
 
 ### Fixed

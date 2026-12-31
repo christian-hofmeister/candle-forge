@@ -1,9 +1,20 @@
 # Candle Forge
 
-Candle Forge imports historical cryptocurrency candles from Coinbase into PostgreSQL
+Candle Forge imports historical cryptocurrency candles from Coinbase and Binance Spot into PostgreSQL
 and runs reproducible, long-only strategy simulations against stored candles. This is a
 learning project. A React admin foundation is available; business screens and real-money
 trading are outside the current scope.
+
+## Current development direction
+
+The next phase prioritizes reliable historical market data infrastructure, adding
+Binance Spot beside the existing Coinbase importer. Resumable monthly/daily archive
+imports, atomic checkpoints, completed-tail REST synchronization and shared writer
+and traffic protection are implemented. Persisted-history verification, repair and
+scheduling remain planned. Existing simulations, reports and web authentication are retained.
+
+See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
+[prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
 
 ## Stack and structure
 
@@ -14,14 +25,21 @@ trading are outside the current scope.
 - Import and simulation need no Azure services or Coinbase credentials. Optional web
   sign-in uses a Microsoft Entra app registration.
 
-One executable project keeps the initial structure small. `Domain` owns candle validation;
-`Application` owns the import and source/store ports; `Infrastructure` contains HTTP and
-PostgreSQL adapters. `Program.cs` is the composition root. Future entry points should
-invoke the application use case.
+The console project currently contains the `Domain`, `Application` and `Infrastructure`
+namespaces: market/simulation rules, use cases/ports, and HTTP/PostgreSQL adapters.
+The separate API host composes web/authentication concerns; React has separate build
+tooling. Hosts own their configuration and composition roots. Future business endpoints
+should reuse Application use cases, extracting libraries when the host boundary needs them.
+
+Application is organized into `Ports`, `UseCases`, `Contracts`, `Configuration` and
+`Exceptions`. Infrastructure implementations live under `Adapters/Binance`,
+`Adapters/Coinbase` and `Adapters/PostgreSql`, with namespaces matching those folders.
+Top-level types have matching file names, including `ArchiveImportOptions.cs`.
+See [source layout and dependency rules](docs/architecture.md).
 
 The planned browser workflow and shared architecture are described in the
-[admin frontend plan](docs/admin-frontend.md). This is future work; the console remains
-the current entry point.
+[admin frontend plan](docs/admin-frontend.md). Authentication is implemented; business
+screens remain future work and the console is the entry point for imports/simulations.
 
 Shared import, simulation configuration and report contracts are documented in
 [Application contracts](docs/application-contracts.md). Simulation JSON supports an optional
@@ -45,8 +63,11 @@ precision and output formats. Console configuration files keep their existing fo
 The API supports Microsoft personal-account login, secure cookie sessions, explicit
 administrator approval and CSRF protection. Authentication is disabled until configured;
 protected endpoints remain denied. See [authentication setup](docs/authentication.md)
-for Entra, Nginx, persistent keys and the first staging login. React login controls
-are not implemented yet; health and OpenAPI remain public.
+for Entra, Nginx, persistent keys and the first staging login. The React frontend
+shows sign-in and administrator status and provides Microsoft sign-in and protected
+sign-out controls. Health and OpenAPI remain public.
+For login/logout development without deploying a feature branch, follow the
+[local HTTPS and Microsoft authentication setup](docs/local-authentication.md).
 
 ## Continuous integration
 
@@ -206,7 +227,7 @@ flyway validate
 dotnet run --project src/CandleForge -- import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z
 ```
 
-Flyway reads `flyway.conf` and `database/migrations/V1__Initial.sql`. It records versions
+Flyway reads `flyway.conf` and the versioned SQL files in `database/migrations`. It records versions
 and checksums in `flyway_schema_history`. Add future changes as `V2__Description.sql`, etc.;
 never edit an applied migration. Naming validation is enabled, `clean` is disabled and
 automatic baselining is disabled. Run `flyway migrate` before each deployment/import after
@@ -244,11 +265,12 @@ stop the import so the operator can retry later. No account, key or trading perm
   zero-price candles. Valid zero-volume candles are retained. Provider history does not
   guarantee complete coverage; later simulations must account for missing data.
 - Candle identity is `(provider_id, instrument, interval_seconds, open_time)`, enforced by
-  the primary key. Reimports upsert values to pick up provider corrections.
-- Each page's candles and audit record commit in one transaction. On interruption, rerun
-  the **same command**. It safely replays the range, including gaps, instead of skipping
-  ahead based on an assumed complete checkpoint. Automatic checkpoint seeking is not yet
-  implemented. Each execution has a new run ID; audits are retained across reimports.
+  the primary key. Coinbase reimports upsert provider corrections; source-backed Binance
+  imports accept identical values and reject unexplained conflicts.
+- Each page's candles and audit record commit in one transaction. Coinbase executions
+  retain the existing whole-range replay/new-run behavior after interruption. Binance
+  archive commands resume from committed source offsets under the B06 writer protocol.
+  Neither path infers complete coverage from the latest stored timestamp.
 
 Inspect imported data and actual storage:
 
@@ -415,8 +437,12 @@ the separate API and frontend as described in the [Jenkins guide](docs/jenkins.m
 
 Published output includes `flyway.conf` and `database/migrations`. Install the Flyway CLI
 on the deployment host (or Jenkins agent), configure its database credentials, and run
-`flyway migrate` from the release directory before starting the application. In Jenkins,
-stop the deployment if migration or validation fails. Flyway is a deployment dependency;
+`flyway migrate` from the release directory before starting the console application.
+The Jenkins web deployment runs `migrate` and `validate` automatically before installing
+and starting the new API version on staging and production. Configure the two environment
+credentials as described in the [Jenkins deployment guide](docs/jenkins.md#deployment-database-credentials).
+Migration or validation failure stops deployment and leaves the API stopped.
+Flyway is a deployment dependency;
 the console importer does not launch Java or Flyway during normal execution.
 
 With approximately 32 GB free disk and 3.8 GiB available RAM reported initially, begin
@@ -437,3 +463,199 @@ verified provider price. Disk capacity is therefore not a permanent limit on the
 - [Coinbase public candles](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-candles)
 - [PostgreSQL releases](https://www.postgresql.org/docs/release/)
 - [Flyway CLI](https://documentation.red-gate.com/flyway/reference/usage/command-line)
+
+### Explicit market data providers (B01)
+
+Import requests and simulation configurations identify their provider explicitly:
+`coinbase-advanced` or `binance-spot`. Omitting the provider retains the legacy
+Coinbase behavior, including existing schema-version-1 simulation JSON files.
+
+The console accepts an optional trailing provider selection:
+
+```sh
+dotnet run --project src/CandleForge -- import BTC-EUR 3600 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z --provider coinbase-advanced
+```
+
+Simulation JSON accepts an optional `provider` property. For Binance datasets, use
+`"provider": "binance-spot"` and an instrument such as `"BTCUSDT"`. Provider codes
+and instruments are case-sensitive. Coinbase uses separated product IDs (`BTC-EUR`);
+Binance uses alphanumeric symbols (`BTCUSDT`). Validation checks syntax, not exchange
+listing availability, and never infers or converts quote currencies.
+
+Binance one-minute archive imports compose the parser, download and bulk-persistence
+components (B03–B06). The Coinbase HTTP adapter rejects other
+providers. B01 required no schema migration or modification of existing data.
+
+### Import provenance and recovery storage (B02)
+
+Run `flyway migrate` to apply the additive V4 migration before using the updated
+application. It records archive URL/content identity, published-checksum availability,
+work lifecycle, source-record offsets and page provenance. Existing candles, audits
+and simulation snapshots are preserved; legacy imports do not acquire inferred checkpoints.
+
+The Application recovery port commits candles, page audits and progress atomically.
+B04/B06 compose it with verified archive downloads and resumable console orchestration.
+See [import recovery](docs/import-recovery.md) for identity, states, restart behavior,
+conflict handling and the distinction between processing progress and verified coverage.
+
+### Streaming Binance archive parser (B03)
+
+`BinanceArchiveParser` reads local, seekable single-CSV ZIP archives in bounded
+batches. It validates one-minute Spot records, explicit milliseconds/microseconds,
+exact decimal values, ordering, duplicates and ZIP length/CRC. Batches retain
+source-record offsets, including filtered records, without writing checkpoints.
+
+Run the local deterministic fixtures with:
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~BinanceArchiveParserTests
+```
+
+See [parser inputs, limits and recovery semantics](docs/binance-archive-parser.md).
+No additional configuration or migration is required. Binance CLI imports are
+available through B06's explicit archive/provider import paths described below.
+
+### Binance archive downloads (B04)
+
+`BinanceArchivePlanner` selects monthly history and a daily tail from a configurable
+instrument and UTC range. `IArchiveDownloader` streams canonical Binance archive URLs
+to bounded temporary storage, verifies adjacent published SHA-256 checksums and returns
+read-only, seekable artifacts compatible with B03. Callers must dispose artifacts.
+Missing files remain unresolved availability outcomes and never prove candle coverage.
+
+Console-host settings bind to `BinanceArchives` and validate at startup. Defaults
+require a published checksum, allow 256 MiB per archive / 512 MiB per-process storage,
+and use four attempts with bounded retries and a two-minute attempt timeout. Set an
+absolute `BinanceArchives__TemporaryDirectory` when a service needs a dedicated path.
+No additional dependency or migration is required; these registrations do not activate
+a Binance import command.
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~BinanceArchiveDownloadTests
+```
+
+See [archive planning, integrity policy and cleanup](docs/binance-archive-downloads.md)
+for publication windows, checksum unavailability opt-in, ownership and all settings.
+
+### Bounded atomic bulk persistence (B05)
+
+Source-backed recovery pages now use PostgreSQL binary COPY into transaction-local
+staging and a conflict-checking merge. Candles, page provenance and source progress
+commit atomically; conflicting stored values reject the whole page. Legacy Coinbase
+writes and V1–V4 migrations retain their existing behavior.
+
+`SourcePageAssembler` maps bounded parser batches to consecutive persistence time
+pages, retaining filtered/duplicate source offsets and explicit source exhaustion.
+`PersistArchivePages` binds the actual source revision before committing those pages.
+Recovery reads return both the committed source offset and `NextPageStart`.
+
+The console host validates `ArchivePersistence__MaxCandlesPerPage` and
+`ArchivePersistence__MaxSourceBatchRecords` (both default to 1,000; range 1–100,000).
+Keep the parser batch size within both limits. No additional database migration or
+dependency is required. B06 supplies the resumable Binance console import command.
+
+```sh
+dotnet test CandleForge.slnx --configuration Release --filter FullyQualifiedName~SourcePageAssemblerTests
+```
+
+See [bulk persistence, recovery and repeatable measurements](docs/bulk-import-persistence.md)
+for the page/transaction contract and the development-only benchmark tool. The
+recorded 10,000/50,000-candle local measurements are not production throughput targets.
+
+### Resumable Binance archive import (B06)
+
+After configuring `Database__ConnectionString` and applying Flyway migrations:
+
+```sh
+dotnet run --project src/CandleForge -- import-archive BTCUSDT 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z
+```
+
+The provider-specific `import BTCUSDT 60 START_UTC END_UTC --provider binance-spot`
+form also works. `import-archive ETHUSDT` without boundaries defaults to the previous
+complete UTC calendar month. Configure optional boundaries/resource limits under
+`ArchiveImport`; the default maximum is 64 archives per invocation. Parser batch
+size automatically fits both B05 limits unless explicitly configured.
+
+Verified source identity, committed offsets and time boundaries drive restart.
+Re-running the same command validates fresh archive identity, resumes interrupted
+work or skips Completed work. CSV prefixes are validated again and counted by data
+record, preserving duplicates and supporting changed parser batch sizes.
+
+Both Binance and Coinbase imports acquire a bounded PostgreSQL session-level lock
+per provider/instrument/interval. Writes use the owning session and cannot reopen
+after ownership loss. Use direct/session-affine PostgreSQL connections; Npgsql
+multiplexing and external transaction-mode poolers are unsupported.
+
+Binance exit codes: `0` processed/unchanged without unresolved outcomes, `1` failure,
+`3` missing/unpublished archives or audited gaps, `4` lock wait timeout, `130` cancellation.
+Successful source processing does not certify complete historical coverage.
+
+See [archive import commands, settings and recovery](docs/archive-import.md) for
+defaults, cleanup, source changes, locking and test details. No live Binance smoke
+test or full-history production import has been performed for this implementation.
+
+### Completed Binance REST synchronization and shared throttle (B07)
+
+Apply Flyway V6, then select an explicit aligned UTC baseline for the first run:
+
+```sh
+dotnet run --project src/CandleForge -- sync BTCUSDT 2025-02-01T00:00:00Z
+dotnet run --project src/CandleForge -- sync BTCUSDT
+```
+
+The first start can also be configured as `RestSync__BootstrapStart`. Later runs
+reload committed progress and replay `RestSync__OverlapMinutes` (default 5, max 1440).
+Each invocation captures one completed-minute cutoff, catches up in bounded pages
+(`RestSync__PageMinutes`, default/max 1000), and atomically saves candles, REST
+observations and cursor. Conflicting stored values fail; missing ranges stay visible.
+Bootstrap is never guessed from the latest stored candle. Existing archive gaps
+remain recorded. Scheduling and per-run execution budgets stay in B10.
+
+Binance REST, archives/checksums and Coinbase HTTP attempts share configurable
+`Throttle:Policies` through PostgreSQL. Separate defaults are `BinanceRest` (cost 2,
+1200 weight/minute), `BinanceArchives` and `Coinbase`; all use 250 ms minimum spacing
+and one concurrent response. `MinimumInterval`, `MaxConcurrency`, `Windows`,
+`RequestCost`, `Scope` and bounded `MaxWait` are configurable per policy. For example,
+`Throttle__Policies__BinanceRest__MinimumInterval=00:00:00.500` sets 500 ms pacing.
+Retry-After/cooldowns are shared across participating processes and never shortened.
+Use the same database/schema, policy settings and scope for workers sharing a quota;
+other programs on the same public IP are outside this coordination. Keep host clocks
+synchronized. Policy changes require the documented stopped-worker rebind procedure.
+
+Sync exit codes: `0` processed without new gaps, `2` no new completed range, `3`
+unresolved intervals, `4` writer-lock timeout, `130` cancelled, `1` failure.
+Processing success does not certify complete historical coverage. See
+[REST synchronization, configuration, throttle guarantees and recovery](docs/rest-sync.md).
+
+### Metadata audit timestamps (V5)
+
+Run `flyway migrate` and `flyway validate` before using the updated application.
+V5 adds database-maintained `created_at`/`updated_at` to selected metadata/workflow
+tables: `providers`, `strategy_versions`, `strategy_configurations`, `simulation_runs`
+and `import_work`, preserving existing timestamp columns and values where present.
+
+New rows initialize both timestamps; actual non-audit value changes update
+`updated_at` using the PostgreSQL clock. Identical upserts and timestamp-only writes
+retain both values, and `created_at` cannot be changed through ordinary updates.
+Unknown legacy timestamps remain NULL. Candles, snapshots and immutable audit/event
+tables retain their current schemas and domain timestamps.
+
+See [database audit timestamp semantics and upgrade tests](docs/database-audit-timestamps.md).
+
+### Read-only historical verification (B08)
+
+After applying Flyway V7, use the verify command to inspect a completed UTC range.
+With V9, `status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]`
+produces an on-demand quality and synchronization report. See
+[market data quality status](docs/market-data-status.md) for the scope, JSON
+fields, exit codes and daily timer setup.
+Coverage requires documented listing and exception records. See [historical verification](docs/historical-verification.md) for usage and exit codes.
+
+### Explicit historical repair (B09)
+
+Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bounded CLI usage, conflict policy and recovery.
+
+### Linux scheduling (B10)
+
+See [Linux market data scheduling](docs/linux-market-data.md) for staging units,
+configuration and recovery procedures.

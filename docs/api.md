@@ -132,7 +132,8 @@ remain in Application/Domain. No new business endpoint is introduced for these r
 
 ## Boundaries and future work
 
-Business endpoints and React login controls are not included yet. The API denies
+Business endpoints are not included yet. The React frontend provides sign-in, sign-out
+and session/admin status. The API denies
 administrative access by default; health and OpenAPI are explicitly public. A React
 stub now uses the health endpoint; see
 [local admin frontend development](admin-development.md) for the development proxy

@@ -1,0 +1,11 @@
+[Unit]
+Description=Candle Forge Production REST sync timer for %i
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00 UTC
+Persistent=true
+AccuracySec=1s
+Unit=candle-forge-sync-production@%i.service
+
+[Install]
+WantedBy=timers.target

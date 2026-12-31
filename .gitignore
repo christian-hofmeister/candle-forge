@@ -2,6 +2,8 @@
 **/obj/
 .tools/
 .env
+**/.env.local
+**/.env.*.local
 **/appsettings.Local.json
 .vs/
 TestResults/

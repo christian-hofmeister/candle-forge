@@ -1,0 +1,25 @@
+[Unit]
+Description=Candle Forge Staging historical verification for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=candleforge-data
+Group=candleforge-data
+
+WorkingDirectory=/opt/candleforge-staging/market-data
+EnvironmentFile=/etc/candleforge-staging/market-data.env
+Environment=DOTNET_ROOT=/opt/dotnet/current
+Environment=CANDLEFORGE_CLI=/opt/candleforge-staging/market-data/CandleForge.dll
+
+ExecStart=/bin/bash /opt/candleforge-staging/market-data/verify-window.sh %i
+
+TimeoutStartSec=15min
+MemoryMax=512M
+CPUQuota=50%
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
