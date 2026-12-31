@@ -10,7 +10,13 @@ namespace CandleForge.Infrastructure.Adapters.Binance;
 
 public sealed class BinanceRestCandleSource(HttpClient client, TimeProvider time, IOptions<RestSyncOptions> settings) : IRestCandleSource
 {
-    public async Task<RestCandlePage> FetchAsync(ImportRequest page, CancellationToken cancellationToken)
+    public Task<RestCandlePage> FetchAsync(ImportRequest page, CancellationToken cancellationToken) =>
+        FetchAsync(page, false, cancellationToken);
+
+    public Task<RestCandlePage> FetchForAnomalyRepairAsync(ImportRequest page, CancellationToken cancellationToken) =>
+        FetchAsync(page, true, cancellationToken);
+
+    private async Task<RestCandlePage> FetchAsync(ImportRequest page, bool skipTimingAnomalies, CancellationToken cancellationToken)
     {
         var options = settings.Value;
         if (!options.IsValid() || page.Provider != MarketProviders.BinanceSpot || page.IntervalSeconds != 60 || page.Start < DateTimeOffset.UnixEpoch ||
@@ -52,17 +58,21 @@ public sealed class BinanceRestCandleSource(HttpClient client, TimeProvider time
                     if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != 12)
                         throw new InvalidDataException("A REST kline must contain twelve fields.");
                     var open = DateTimeOffset.FromUnixTimeMilliseconds(row[0].GetInt64());
-                    if (open.Ticks % TimeSpan.TicksPerMinute != 0 || row[6].GetInt64() != open.AddMinutes(1).ToUnixTimeMilliseconds() - 1)
+                    var close = row[6].GetInt64();
+                    var next = open.AddMinutes(1).ToUnixTimeMilliseconds();
+                    var timingValid = open.Ticks % TimeSpan.TicksPerMinute == 0 &&
+                        (close == next - 1 || skipTimingAnomalies && close == next);
+                    if (!timingValid && !skipTimingAnomalies)
                         throw new InvalidDataException("REST timestamps must describe an aligned millisecond minute.");
                     var candle = new Candle(open, ReadDecimal(row[1]), ReadDecimal(row[2]), ReadDecimal(row[3]), ReadDecimal(row[4]), ReadDecimal(row[5]));
-                    var record = new RestRecord(candle, ReadDecimal(row[7]), row[8].GetInt64(), ReadDecimal(row[9]), ReadDecimal(row[10]), ReadDecimal(row[11]));
+                    var record = new RestRecord(candle, close, ReadDecimal(row[7]), row[8].GetInt64(), ReadDecimal(row[9]), ReadDecimal(row[10]), ReadDecimal(row[11]));
                     if (record.Trades < 0) throw new InvalidDataException("REST trade count cannot be negative.");
                     if (previous is not null && (open < previous.Candle.OpenTime || open == previous.Candle.OpenTime && record != previous))
                         throw new InvalidDataException("REST records are out of order or conflicting duplicates.");
                     if (previous?.Candle.OpenTime == open) continue;
                     previous = record;
                     // A provider may include boundary overlap or the current forming candle.
-                    if (open < page.Start || open >= page.End) continue;
+                    if (!timingValid || open < page.Start || open >= page.End) continue;
                     candles.Add(candle);
                 }
                 return new(origin, time.GetUtcNow(), Convert.ToHexStringLower(SHA256.HashData(content)), candles);
@@ -74,5 +84,5 @@ public sealed class BinanceRestCandleSource(HttpClient client, TimeProvider time
     }
 
     private static decimal ReadDecimal(JsonElement value) => BinanceDecimal.Parse(value.GetString()!);
-    private sealed record RestRecord(Candle Candle, decimal QuoteVolume, long Trades, decimal TakerBase, decimal TakerQuote, decimal Ignore);
+    private sealed record RestRecord(Candle Candle, long CloseTime, decimal QuoteVolume, long Trades, decimal TakerBase, decimal TakerQuote, decimal Ignore);
 }

@@ -57,6 +57,7 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
         public long ProvenanceConflicts { get; private set; }
         public long OmittedProvenance { get; private set; }
         public IReadOnlyList<VerificationProvenance> Provenance { get; private set; } = [];
+        public ArchiveAnomalySummary ArchiveAnomalies { get; private set; } = ArchiveAnomalySummary.Empty;
 
         public void SetScope(ImportRequest scope) => market = scope;
 
@@ -111,6 +112,7 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
 
         public async Task InitializeAsync(CancellationToken cancellationToken)
         {
+            ArchiveAnomalies = await PostgresArchiveAnomalySummary.ReadAsync(connection, transaction, market, cancellationToken);
             await using (var command = Command("""
                 SELECT listed_at, delisted_at, documented_until, evidence FROM market_coverage
                 JOIN providers p ON p.id = provider_id

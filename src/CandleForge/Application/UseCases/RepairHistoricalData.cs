@@ -1,4 +1,5 @@
 using CandleForge.Application.Contracts;
+using CandleForge.Application.Exceptions;
 using CandleForge.Application.Ports;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,12 @@ public sealed class RepairHistoricalData(IMarketWriterLock writer, IRestCandleSo
 
         await using var lease = await writer.AcquireAsync(market, cancellationToken);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.OwnershipLost);
-        var token = linked.Token;
+        return await ExecuteUnderLeaseAsync(market, replaceInvalid, lease, linked.Token);
+    }
+
+    internal async Task<RepairResult> ExecuteUnderLeaseAsync(ImportRequest market, bool replaceInvalid,
+        IMarketWriterLease lease, CancellationToken token, bool anomalyRepair = false)
+    {
         var before = await verify.ExecuteAsync(market, token);
         var excluded = new HashSet<DateTimeOffset>();
         if (before.Coverage is { } coverage)
@@ -28,8 +34,19 @@ public sealed class RepairHistoricalData(IMarketWriterLock writer, IRestCandleSo
                     t < coverage.DocumentedUntil && coverage.Exceptions.Any(x => t >= x.Start && t < x.End))
                     excluded.Add(t);
         }
-        var response = await source.FetchAsync(market, token);
-        response.Validate(market, new SyncProgress(market.Start, market.Start, 0));
+        RestCandlePage response;
+        try
+        {
+            response = anomalyRepair ? await source.FetchForAnomalyRepairAsync(market, token) :
+                await source.FetchAsync(market, token);
+            response.Validate(market, new SyncProgress(market.Start, market.Start, 0));
+        }
+        catch (Exception exception) when (anomalyRepair && !token.IsCancellationRequested &&
+            exception is HttpRequestException or IOException or InvalidDataException or System.Text.Json.JsonException or
+                FormatException or ArgumentException or OverflowException or TimeoutException or InvalidOperationException or OperationCanceledException)
+        {
+            throw new ArchiveRepairFetchException(exception);
+        }
         var runId = Guid.NewGuid();
         var counts = await lease.Repair.ApplyAsync(market, runId, response, replaceInvalid, excluded, token);
         var after = await verify.ExecuteAsync(market, token);

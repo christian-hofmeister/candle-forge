@@ -4,6 +4,7 @@ using CandleForge.Application.Ports;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
+using System.Text.Json;
 
 namespace CandleForge.Infrastructure.Adapters.PostgreSql;
 
@@ -103,13 +104,125 @@ public sealed class PostgresImportRecoveryStore : IImportRecoveryStore
         var work = await LockAsync(connection, transaction, runId, expectedRevision, cancellationToken);
         access.ValidateMarket(work.Market);
         page.Validate(work);
-        await PostgresCandleStore.SavePageInTransactionAsync(connection, transaction, work.Market, runId,
-            page.Start, page.End, page.Candles, page.MissingIntervals, page, cancellationToken);
+        if (page.Start < page.End)
+            await PostgresCandleStore.SavePageInTransactionAsync(connection, transaction, work.Market, runId,
+                page.Start, page.End, page.Candles, page.MissingIntervals, page, cancellationToken);
+        if (page.Rejections.Count > 0)
+            await SaveRejectionsAsync(connection, transaction, work, page.Rejections, cancellationToken);
         await UpdateAsync(connection, transaction, work, page.IsFinal ? ImportWorkState.Completed : ImportWorkState.Running,
             page.SourceRowEnd, null, cancellationToken);
         var result = (await ReadAsync(connection, transaction, runId, false, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    private static async Task SaveRejectionsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        ImportWork work, IReadOnlyList<ArchiveRejectedRecord> rejections, CancellationToken cancellationToken)
+    {
+        var records = JsonSerializer.Serialize(rejections.Select(r => new
+        {
+            source_row = r.SourceRow, open_time = r.OpenTime, close_time = r.CloseTime,
+            raw_record = r.RawRecord, reason = r.Reason
+        }));
+        await using var command = Command(connection, transaction, """
+            WITH records AS (
+                SELECT *, date_trunc('minute', open_time, 'UTC') AS affected_start,
+                    date_trunc('minute', greatest(open_time, close_time - interval '1 microsecond'), 'UTC')
+                        + interval '1 minute' AS affected_end
+                FROM jsonb_to_recordset($2::jsonb) AS r(source_row bigint, open_time timestamptz,
+                    close_time timestamptz, raw_record text, reason text)
+            ), source AS (
+                SELECT id, source_id, provider_id, instrument, interval_seconds, requested_start, requested_end
+                FROM import_runs WHERE id = $1
+            ), audit AS (
+                INSERT INTO archive_rejections(source_id, source_row, run_id, open_time, close_time,
+                    raw_record, reason, affected_start, affected_end)
+                SELECT s.source_id, r.source_row, s.id, r.open_time, r.close_time, r.raw_record,
+                    r.reason, r.affected_start, r.affected_end FROM records r CROSS JOIN source s
+                ON CONFLICT (source_id, source_row) DO NOTHING
+            )
+            INSERT INTO archive_anomaly_intervals(provider_id,instrument,interval_seconds,open_time)
+            SELECT DISTINCT s.provider_id,s.instrument,s.interval_seconds,t
+            FROM records r CROSS JOIN source s
+            CROSS JOIN LATERAL generate_series(greatest(r.affected_start,s.requested_start),
+                least(r.affected_end,s.requested_end)-interval '1 minute',interval '1 minute') t
+            ON CONFLICT DO NOTHING
+            """, work.RunId, records);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ReadAnomalyIntervalsAsync(ImportRequest market,
+        DateTimeOffset? after, CancellationToken cancellationToken)
+    {
+        access.ValidateMarket(market);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        await using var command = Command(scope.Connection, null, """
+            SELECT a.open_time FROM archive_anomaly_intervals a JOIN providers p ON p.id=a.provider_id
+            WHERE p.code=$1 AND a.instrument=$2 AND a.interval_seconds=$3
+                AND a.open_time >= $4 AND a.open_time < $5 AND a.open_time > $6
+                AND a.status IN ('Pending','Unresolved','Failed')
+            ORDER BY a.open_time LIMIT 1000
+            """, market.Provider, market.Instrument, market.IntervalSeconds, market.Start, market.End,
+            after ?? market.Start.AddTicks(-10));
+        var result = new List<DateTimeOffset>();
+        await using var rows = await command.ExecuteReaderAsync(cancellationToken);
+        while (await rows.ReadAsync(cancellationToken))
+            result.Add(rows.GetFieldValue<DateTimeOffset>(0));
+        return result;
+    }
+
+    public async Task<ArchiveAnomalySummary> ReadAnomalySummaryAsync(ImportRequest market, CancellationToken cancellationToken)
+    {
+        access.ValidateMarket(market);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        return await PostgresArchiveAnomalySummary.ReadAsync(scope.Connection, null, market, cancellationToken);
+    }
+
+    public async Task CompleteAnomalyAttemptAsync(ImportRequest market, Guid? repairRunId, bool failed,
+        CancellationToken cancellationToken, bool reconcileOnly = false)
+    {
+        access.ValidateMarket(market);
+        await using var scope = await access.OpenAsync(cancellationToken);
+        await using var command = Command(scope.Connection, null, """
+            WITH updated AS (
+            UPDATE archive_anomaly_intervals a SET
+                status = CASE
+                    WHEN EXISTS (SELECT 1 FROM candles c WHERE c.provider_id=a.provider_id
+                        AND c.instrument=a.instrument AND c.interval_seconds=a.interval_seconds AND c.open_time=a.open_time
+                        AND c.low > 0 AND c.high >= c.low AND c.open BETWEEN c.low AND c.high
+                        AND c.close BETWEEN c.low AND c.high AND c.volume >= 0
+                        AND c.open::text NOT IN ('NaN','Infinity','-Infinity') AND c.high::text NOT IN ('NaN','Infinity','-Infinity')
+                        AND c.low::text NOT IN ('NaN','Infinity','-Infinity') AND c.close::text NOT IN ('NaN','Infinity','-Infinity')
+                        AND c.volume::text NOT IN ('NaN','Infinity','-Infinity'))
+                    THEN CASE WHEN EXISTS (SELECT 1 FROM repair_changes rc JOIN repair_runs rr ON rr.id=rc.run_id
+                        WHERE rr.provider_id=a.provider_id AND rr.instrument=a.instrument AND rr.interval_seconds=a.interval_seconds
+                        AND rc.open_time=a.open_time) THEN 'Repaired' ELSE 'Covered' END
+                    WHEN EXISTS (SELECT 1 FROM market_coverage mc WHERE mc.provider_id=a.provider_id
+                        AND mc.instrument=a.instrument AND mc.interval_seconds=a.interval_seconds
+                        AND (a.open_time < mc.listed_at OR a.open_time >= mc.delisted_at OR
+                            (a.open_time < mc.documented_until AND EXISTS (SELECT 1 FROM market_coverage_exceptions e
+                                WHERE e.provider_id=a.provider_id AND e.instrument=a.instrument AND e.interval_seconds=a.interval_seconds
+                                AND a.open_time >= e.start_time AND a.open_time < e.end_time)))) THEN 'Excluded'
+                    WHEN $8 THEN CASE WHEN a.status IN ('Covered','Repaired','Excluded') THEN 'Pending' ELSE a.status END
+                    WHEN $7 THEN 'Failed' ELSE 'Unresolved' END,
+                repair_run_id = coalesce($6, a.repair_run_id, (SELECT rc.run_id FROM repair_changes rc
+                    JOIN repair_runs rr ON rr.id=rc.run_id WHERE rr.provider_id=a.provider_id
+                        AND rr.instrument=a.instrument AND rr.interval_seconds=a.interval_seconds AND rc.open_time=a.open_time
+                    ORDER BY rr.observed_at DESC, rr.id DESC LIMIT 1)),
+                attempted_at=CASE WHEN $8 THEN a.attempted_at ELSE clock_timestamp() END
+            FROM providers p WHERE p.id=a.provider_id AND p.code=$1 AND a.instrument=$2 AND a.interval_seconds=$3
+                AND a.open_time >= $4 AND a.open_time < $5 AND ($8 OR a.status IN ('Pending','Unresolved','Failed'))
+            RETURNING a.provider_id, a.status
+            )
+            INSERT INTO archive_anomaly_attempts(id,provider_id,instrument,interval_seconds,start_time,end_time,repair_run_id,outcome)
+            SELECT $9, provider_id, $2, $3, $4, $5, $6,
+                CASE WHEN $7 THEN 'Failed' WHEN bool_or(status IN ('Pending','Unresolved','Failed'))
+                    THEN 'Unresolved' ELSE 'Succeeded' END
+            FROM updated WHERE NOT $8 GROUP BY provider_id
+            """, market.Provider, market.Instrument, market.IntervalSeconds, market.Start, market.End,
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)repairRunId ?? DBNull.Value },
+            failed, reconcileOnly, Guid.NewGuid());
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private async Task UpdateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ImportWork work,

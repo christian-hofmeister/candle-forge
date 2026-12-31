@@ -101,7 +101,8 @@ public sealed class VerifyHistoricalData(
         if (!snapshot.UniqueIdentityEnforced)
             Add("UniquenessNotEnforced", market.Start, market.End, "The candle identity unique index is absent.");
         return new(verifiedAt, market, snapshot.Coverage, snapshot.UniqueIdentityEnforced, actual, expected,
-            missing, invalid, unknown, excluded, unexpected, snapshot.ProvenanceConflicts, snapshot.Provenance, snapshot.OmittedProvenance, findings, omitted);
+            missing, invalid, unknown, excluded, unexpected, snapshot.ProvenanceConflicts, snapshot.Provenance, snapshot.OmittedProvenance, findings, omitted)
+        { ArchiveAnomalies = snapshot.ArchiveAnomalies };
     }
 
     private static IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End, string Kind)> CoverageSegments(

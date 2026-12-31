@@ -16,6 +16,7 @@ public interface IVerificationSnapshot : IAsyncDisposable
     long ProvenanceConflicts { get; }
     long OmittedProvenance { get; }
     IReadOnlyList<VerificationProvenance> Provenance { get; }
+    ArchiveAnomalySummary ArchiveAnomalies => ArchiveAnomalySummary.Empty;
     Task<IReadOnlyList<VerificationRow>> ReadPageAsync(DateTimeOffset start, int limit, CancellationToken cancellationToken);
 }
 
