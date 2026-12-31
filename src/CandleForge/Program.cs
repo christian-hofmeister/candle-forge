@@ -77,6 +77,7 @@ try
     builder.Services.AddTransient<BuildMarketStatus>();
     builder.Services.AddTransient<VerifyHistoricalData>();
     builder.Services.AddTransient<RepairHistoricalData>();
+    builder.Services.AddTransient<RepairArchiveAnomalies>();
     builder.Services.AddHttpClient<IRestCandleSource, BinanceRestCandleSource>(client => client.Timeout = Timeout.InfiniteTimeSpan)
         .AddHttpMessageHandler(services => new ProviderThrottleHandler("BinanceRest", services.GetRequiredService<IRequestThrottle>(),
             services.GetRequiredService<IOptions<ThrottleOptions>>(), services.GetRequiredService<TimeProvider>()))
@@ -181,6 +182,7 @@ try
                 archiveImport ? args[1] : request!.Instrument, archiveImport ? archiveStart : request!.Start,
                 archiveImport ? archiveEnd : request!.End, lifetime.ApplicationStopping);
             Console.WriteLine($"Archive import: {result.ProcessedArchives} processed, {result.SkippedArchives} unchanged, {result.MissingArchives} missing archives, {result.UnpublishedArchives} unpublished, {result.CandlesCommitted} newly committed candles, {result.MissingIntervals} audited missing intervals. No new data: {result.NoNewData}. Historical coverage is not verified.");
+            Console.WriteLine($"Archive anomalies: {result.ArchiveAnomalies.RejectedRecords} rejected records, {result.ArchiveAnomalies.AffectedIntervals} affected intervals, {result.ArchiveAnomalies.RepairedIntervals} repaired, {result.ArchiveAnomalies.CoveredIntervals} covered, {result.ArchiveAnomalies.ExcludedIntervals} excluded, {result.ArchiveAnomalies.UnresolvedIntervals} unresolved; {result.RepairCandlesInserted} candles inserted by REST repair in this invocation.");
             exitCode = result.ExitCode;
         }
         else

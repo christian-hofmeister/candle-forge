@@ -58,6 +58,29 @@ public sealed class BinanceArchiveParserTests
         Assert.Equal(0.277333m, candle.Volume);
     }
 
+    [Fact]
+    public async Task December2017ShiftedAndShortCandlesAreRetainedAsRejectionsAcrossResume()
+    {
+        const string shortRow = "1512367200000,11476.87000000,11478.00000000,11476.87000000,11478.00000000,0.28948500,1512367220798,3322.46567959,4,0.28948500,3322.46567959,37184.18214844";
+        const string shifted = "1512367220799,11478.00000000,11478.00000000,11478.00000000,11478.00000000,0.00000000,1512367280798,0.00000000,0,0.00000000,0.00000000,37184.17978073";
+        var start = DateTimeOffset.FromUnixTimeMilliseconds(1512367200000);
+        using var zip = Archive(string.Join('\n', Row(start.AddMinutes(-1), false), shortRow, shifted, Row(start.AddMinutes(2), false)));
+        var batches = new List<ArchiveCandleBatch>();
+        await foreach (var batch in new BinanceArchiveParser().ParseAsync(zip, "fixture.zip",
+            Request(start.AddMinutes(-1), 4), BinanceArchiveTimestampUnit.Milliseconds, start.AddMinutes(3),
+            batchSize: 1, resumeSourceRow: 1))
+            batches.Add(batch);
+        Assert.Equal(4, batches[^1].SourceRowEnd);
+        Assert.True(batches[^1].IsFinal);
+        var rejected = batches.SelectMany(x => x.Rejections).ToArray();
+        Assert.Equal(new long[] { 1, 2 }, rejected.Select(x => x.SourceRow));
+        Assert.Equal("InvalidClosingTimestamp", rejected[0].Reason);
+        Assert.Equal("InvalidMinuteAlignment", rejected[1].Reason);
+        Assert.Equal(shortRow, rejected[0].RawRecord);
+        Assert.Equal(shifted, rejected[1].RawRecord);
+        Assert.Equal(start.AddMinutes(2), Assert.Single(batches.SelectMany(x => x.Candles)).OpenTime);
+    }
+
     [Theory]
     [InlineData(false, -2, false)]
     [InlineData(false, -1, true)]
@@ -77,7 +100,11 @@ public sealed class BinanceArchiveParserTests
         if (accepted)
             Assert.Single(Assert.Single(await Parse(zip, Request(time, 1), microseconds)).Candles);
         else
-            await Assert.ThrowsAsync<InvalidDataException>(() => Parse(zip, Request(time, 1), microseconds));
+        {
+            var batch = Assert.Single(await Parse(zip, Request(time, 1), microseconds));
+            Assert.Empty(batch.Candles);
+            Assert.Equal("InvalidClosingTimestamp", Assert.Single(batch.Rejections).Reason);
+        }
     }
 
     [Fact]
@@ -177,8 +204,6 @@ public sealed class BinanceArchiveParserTests
     [InlineData(8, "1.5")]
     [InlineData(9, "-1")]
     [InlineData(10, "-1")]
-    [InlineData(6, "1735689659999998")]
-    [InlineData(0, "1735689600000001")]
     public async Task RejectsInvalidValuesWithContext(int field, string value)
     {
         var fields = Row(Start).Split(',');
