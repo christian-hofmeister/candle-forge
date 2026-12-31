@@ -1,6 +1,6 @@
 # Market data quality status
 
-Apply Flyway V9 before deploying the updated CLI. The status command reads the
+Apply Flyway V10 before deploying the updated CLI. The status command reads the
 database without updating candles, import progress, repair history or coverage.
 
 ```bash
@@ -25,6 +25,10 @@ pages of at most 2,000 identities, so scanning full history can take time.
 
 - Actual counts all stored rows in scope. Expected, Missing, Invalid, UnknownIntervals,
   ExcludedIntervals and Unexpected retain the B08 definitions.
+- ArchiveAnomalies reports rejected source records, affected intervals, coverage
+  by stored candles, REST repairs, exclusions and unresolved intervals. The
+  unresolved opening-time list is capped at 1,000. See
+  [archive anomaly recovery](archive-anomaly-recovery.md).
 - CompletenessPercentage measures present expected intervals, including invalid
   candles that occupy an expected interval. Invalid is reported separately.
   Unknown coverage or a zero expected denominator produces null. A documented
@@ -46,7 +50,7 @@ failure (130 for cancellation). Unknown sync history is explicit in the report.
 
 Install the environment-specific status service and timer from
 `deploy/systemd/staging` or `deploy/systemd/production` after the updated binary
-and V9 are deployed. Both run at 03:30 UTC, after the repair schedule.
+and V10 are deployed. Both run at 03:30 UTC, after the repair schedule.
 
 ```bash
 sudo systemctl daemon-reload

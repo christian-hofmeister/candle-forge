@@ -19,6 +19,56 @@ namespace CandleForge.Tests;
 public sealed partial class PostgresTests
 {
     [PostgresFact]
+    public async Task CompletedArchiveRetriesAnomalyRepairWithoutReimportingOrDuplicatingAudit()
+    {
+        await WithBulkDatabase(async data =>
+        {
+            using var fixture = new ArchiveWorkflowFixture(data);
+            var start = DateTimeOffset.FromUnixTimeMilliseconds(1512367200000);
+            var market = new ImportRequest("BTCUSDT", 60, start, start.AddMinutes(3), MarketProviders.BinanceSpot);
+            using (var bytes = new MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(bytes, System.IO.Compression.ZipArchiveMode.Create, true))
+                using (var writer = new StreamWriter(zip.CreateEntry("fixture.csv").Open()))
+                {
+                    writer.WriteLine("1512367200000,11476.87000000,11478.00000000,11476.87000000,11478.00000000,0.28948500,1512367220798,3322.46567959,4,0.28948500,3322.46567959,37184.18214844");
+                    writer.WriteLine("1512367220799,11478.00000000,11478.00000000,11478.00000000,11478.00000000,0.00000000,1512367280798,0.00000000,0,0.00000000,0.00000000,37184.17978073");
+                    writer.WriteLine("1512367320000,10,11,9,10,0,1512367379999,0,0,0,0,0");
+                }
+                fixture.Bytes = bytes.ToArray();
+            }
+            RepairArchiveAnomalies Automatic(IRestCandleSource rest) => new(
+                new(WriterLock(data), rest, new(new PostgresVerificationReader(data), fixture.Clock),
+                    fixture.Clock, NullLogger<RepairHistoricalData>.Instance), NullLogger<RepairArchiveAnomalies>.Instance);
+            var failed = new SyncSource { Before = _ => Task.FromException(new HttpRequestException("fixture failure")) };
+            var first = await fixture.Importer(1, anomalyRepair: Automatic(failed))
+                .ExecuteAsync(market.Instrument, market.Start, market.End, default);
+            Assert.Equal(1, first.ProcessedArchives);
+            Assert.Equal(2, first.ArchiveAnomalies.RejectedRecords);
+            Assert.Equal(2, first.ArchiveAnomalies.UnresolvedIntervals);
+            Assert.Equal(1L, await Scalar(data, "SELECT count(*) FROM archive_anomaly_attempts WHERE outcome='Failed'"));
+            Assert.Equal(1L, await Scalar(data, "SELECT count(*) FROM import_work WHERE state='Completed' AND next_source_row=3"));
+            var rest = new SyncSource { Select = request => Enumerable.Range(0, (int)(request.End-request.Start).TotalMinutes)
+                .Select(i => new Domain.Candle(request.Start.AddMinutes(i), 10, 11, 9, 10, 0)).ToArray() };
+            var second = await fixture.Importer(1, anomalyRepair: Automatic(rest))
+                .ExecuteAsync(market.Instrument, market.Start, market.End, default);
+            Assert.Equal(1, second.SkippedArchives);
+            Assert.Equal(2, second.RepairCandlesInserted);
+            Assert.False(second.NoNewData);
+            Assert.Equal(2, second.ArchiveAnomalies.RepairedIntervals);
+            Assert.Equal(0, second.ArchiveAnomalies.UnresolvedIntervals);
+            Assert.Single(rest.Requests);
+            Assert.Equal(3L, await Scalar(data, "SELECT count(*) FROM candles"));
+            Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM archive_rejections"));
+            Assert.Equal(1L, await Scalar(data, "SELECT count(*) FROM archive_anomaly_attempts WHERE outcome='Succeeded'"));
+            var third = await fixture.Importer(1, anomalyRepair: Automatic(rest))
+                .ExecuteAsync(market.Instrument, market.Start, market.End, default);
+            Assert.Equal(2, third.ArchiveAnomalies.RepairedIntervals);
+            Assert.True(third.NoNewData);
+            Assert.Single(rest.Requests);
+        });
+    }
+    [PostgresFact]
     public async Task MonthlyArchiveCancelsAndResumesWithNewBatchSizeThenSkipsCompletedWork()
     {
         await WithBulkDatabase(async source =>
@@ -264,12 +314,13 @@ public sealed partial class PostgresTests
             }));
         }
 
-        public ImportBinanceArchives Importer(int size = 3, IArchiveCandleParser? parser = null, IMarketWriterLock? writerLock = null)
+        public ImportBinanceArchives Importer(int size = 3, IArchiveCandleParser? parser = null, IMarketWriterLock? writerLock = null,
+            RepairArchiveAnomalies? anomalyRepair = null)
         {
             var limits = Options.Create(new ArchivePersistenceOptions { MaxCandlesPerPage = size, MaxSourceBatchRecords = 5 });
             return new(new BinanceArchivePlanner(Clock), new BinanceArchiveDownloader(client, Clock, storage, downloads, NullLogger<BinanceArchiveDownloader>.Instance),
                 parser ?? new BinanceArchiveParser(), writerLock ?? WriterLock(source), new(limits), Clock,
-                Options.Create(new ArchiveImportOptions { ParserBatchSize = size }), limits, NullLogger<ImportBinanceArchives>.Instance);
+                Options.Create(new ArchiveImportOptions { ParserBatchSize = size }), limits, NullLogger<ImportBinanceArchives>.Instance, anomalyRepair);
         }
         public void Dispose() { client.Dispose(); Assert.Empty(Directory.GetFiles(directory)); Directory.Delete(directory); }
     }

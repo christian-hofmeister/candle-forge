@@ -4,14 +4,43 @@ Last updated: 2026-12-31
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. **B11 — Data quality reporting** is implemented locally and pending PostgreSQL and staging validation. B10 staging deployment and sync succeeded, while daily runs and coverage evidence still need validation.
+Roadmap milestones **1–8: reliable historical market data infrastructure**. B11 status
+and sync-attempt tracking were verified on staging. Production v0.2.1 is deployed;
+the BTCUSDT historical import is interrupted in December 2017 at source row 3000.
+Issue #53 implements archive anomaly recovery for target v0.2.2. Daily coverage
+evidence and live production recovery still require validation.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V9, adding durable CLI sync attempt outcomes.
+The latest schema is V10, adding durable archive rejections, affected minute
+identities and REST repair attempt audit records.
 
 ## Completed
+
+- Issue #53 (target v0.2.2): quarantine parseable timing anomalies with raw source
+  records, source identity and offsets; commit rejection audit, affected intervals,
+  candle writes and checkpoints atomically. Automatically reconcile and repair
+  affected intervals after archive completion with bounded REST requests under the
+  existing writer lease. Retry unresolved work when restarting the same archive
+  range. Verification/status report anomaly counts and unresolved opening times.
+  See [archive anomaly recovery](archive-anomaly-recovery.md).
+  Release solution build passed with zero warnings/errors; 351 unit/adapter tests
+  passed. Flyway V10 migrate/validate and 45 PostgreSQL tests passed on disposable
+  PostgreSQL 19.0, followed by all three focused anomaly integration tests after
+  the final recovery changes (including the new rejection-only checkpoint test).
+  Test containers were removed. Live Binance repair and production resume remain
+  unverified.
+
+- Production archive compatibility fix (issue #51, target v0.2.1): accept either
+  the inclusive final timestamp unit or exact next-minute close boundary in Binance
+  Spot archives. The September 2017 BTCUSDT import stopped at checkpoint 7000
+  on CSV line 8160; the regression fixture uses that original record. Preserve
+  duplicate checks, cutoff and recovery semantics. CLI diagnostics expose fixed
+  record validation reasons and sanitized public archive context. Local Release
+  build and 350 unit/adapter tests passed. PostgreSQL integration and production
+  checkpoint resume was subsequently verified on production v0.2.1 through November
+  2017; a distinct December timing anomaly interrupted the import.
 
 - B11 implementation: JSON status command with automatic or explicit verification scope,
   shared repeatable-read metadata and verification, nullable completeness, freshness and
@@ -292,8 +321,9 @@ The latest schema is V9, adding durable CLI sync attempt outcomes.
 
 ## Next Steps
 
-Apply V9 before using the updated binaries. Validate the B11 status report and
-daily timer on staging, and document coverage records before production scheduling.
+Apply V10 before using the updated binaries. Deploy v0.2.2, resume the original
+production BTCUSDT import, inspect the anomaly and repair audit, and validate data
+quality before scheduling production synchronization.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
 2. Observe the daily verify and repair runs and verify a bounded archive import on staging.

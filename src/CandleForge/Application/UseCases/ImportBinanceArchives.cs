@@ -16,7 +16,8 @@ public sealed class ImportBinanceArchives(
     TimeProvider timeProvider, 
     IOptions<ArchiveImportOptions> settings,
     IOptions<ArchivePersistenceOptions> persistence, 
-    ILogger<ImportBinanceArchives> logger)
+    ILogger<ImportBinanceArchives> logger,
+    RepairArchiveAnomalies? anomalyRepair = null)
 {
     public async Task<ArchiveImportResult> ExecuteAsync(
         string instrument, 
@@ -72,6 +73,9 @@ public sealed class ImportBinanceArchives(
                             artifact.Source.ContentSha256, 
                             work.MissingIntervals
                             );
+                        if (anomalyRepair is not null)
+                            result = result with { RepairCandlesInserted = result.RepairCandlesInserted +
+                                await anomalyRepair.ExecuteAsync(request.Market, lease, linked.Token) };
                         continue;
                     }
                     work = await lease.Recovery.TransitionAsync(work.RunId, work.Revision, ImportWorkState.Running, null, linked.Token);
@@ -101,6 +105,9 @@ public sealed class ImportBinanceArchives(
                         CandlesCommitted = result.CandlesCommitted + completed.CandleCount - previousCount,
                         MissingIntervals = result.MissingIntervals + completed.MissingIntervals 
                     };
+                    if (anomalyRepair is not null)
+                        result = result with { RepairCandlesInserted = result.RepairCandlesInserted +
+                            await anomalyRepair.ExecuteAsync(request.Market, lease, linked.Token) };
                 }
                 catch (Exception exception)
                 {
@@ -128,6 +135,8 @@ public sealed class ImportBinanceArchives(
                 }
             }
             linked.Token.ThrowIfCancellationRequested();
+            if (anomalyRepair is not null)
+                result = result with { ArchiveAnomalies = await lease.Recovery.ReadAnomalySummaryAsync(market, linked.Token) };
             return result;
         }
         catch (OperationCanceledException exception) when (lease.OwnershipLost.IsCancellationRequested && !cancellationToken.IsCancellationRequested)

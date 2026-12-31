@@ -47,6 +47,31 @@ public sealed class RestSyncTests
         Assert.Single(handler.Requests);
     }
 
+    [Fact]
+    public async Task AnomalyRepairKeepsValidRestCandlesAndLeavesIrregularIntervalsAbsent()
+    {
+        var shortRow = Row(0);
+        shortRow[6] = Start.AddSeconds(20).ToUnixTimeMilliseconds();
+        var shifted = Row(1);
+        shifted[0] = Start.AddMinutes(1).AddSeconds(20).ToUnixTimeMilliseconds();
+        shifted[6] = Start.AddMinutes(2).AddSeconds(20).ToUnixTimeMilliseconds() - 1;
+        using var client = new HttpClient(new Stub(_ => Json(new[] { shortRow, shifted, Row(2) })));
+        var adapter = new BinanceRestCandleSource(client, new Clock(Start.AddDays(1)), Options.Create(new RestSyncOptions()));
+        var result = await adapter.FetchForAnomalyRepairAsync(Market(0, 3), default);
+        Assert.Equal(Start.AddMinutes(2), Assert.Single(result.Candles).OpenTime);
+        await Assert.ThrowsAsync<InvalidDataException>(() => adapter.FetchAsync(Market(0, 3), default));
+    }
+
+    [Fact]
+    public async Task AnomalyRepairStillRejectsConflictingRestDuplicates()
+    {
+        var shortRow = Row(0);
+        shortRow[6] = Start.AddSeconds(20).ToUnixTimeMilliseconds();
+        using var client = new HttpClient(new Stub(_ => Json(new[] { shortRow, Row(0) })));
+        var adapter = new BinanceRestCandleSource(client, new Clock(Start.AddDays(1)), Options.Create(new RestSyncOptions()));
+        await Assert.ThrowsAsync<InvalidDataException>(() => adapter.FetchForAnomalyRepairAsync(Market(0, 1), default));
+    }
+
     [Theory]
     [InlineData("shape")]
     [InlineData("too-many")]

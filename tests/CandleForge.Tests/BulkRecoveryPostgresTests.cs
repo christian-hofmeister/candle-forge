@@ -78,6 +78,76 @@ public sealed partial class PostgresTests
     }
 
     [PostgresFact]
+    public async Task RejectedRowsAndAffectedIntervalsCommitAtomicallyWithCheckpoint()
+    {
+        await WithBulkDatabase(async data =>
+        {
+            var market = BulkMarket(3);
+            var store = new PostgresImportRecoveryStore(data, TimeProvider.System);
+            var pending = await store.GetOrCreateAsync(market, RecoverySource, default);
+            var work = await store.TransitionAsync(pending.RunId, pending.Revision, ImportWorkState.Running, null, default);
+            var page = new SourceImportPage(0, 3, market.Start, market.End, [BulkCandle(2)], 2, true)
+            {
+                Rejections = [
+                    new(0, market.Start, market.Start.AddSeconds(20), "short", "InvalidClosingTimestamp"),
+                    new(1, market.Start.AddSeconds(20), market.Start.AddMinutes(1).AddSeconds(20), "shifted", "InvalidMinuteAlignment")
+                ]
+            };
+            await using (var reject = data.CreateCommand("ALTER TABLE import_work ADD CONSTRAINT reject_anomaly_progress CHECK (next_source_row=0)"))
+                await reject.ExecuteNonQueryAsync();
+            await Assert.ThrowsAsync<PostgresException>(() => store.CommitPageAsync(work.RunId, work.Revision, page, default));
+            Assert.Equal(0L, await Scalar(data, "SELECT count(*) FROM archive_rejections"));
+            Assert.Equal(0L, await Scalar(data, "SELECT count(*) FROM archive_anomaly_intervals"));
+            Assert.Equal(0L, await Scalar(data, "SELECT count(*) FROM candles"));
+            Assert.Equal(work, await store.GetAsync(work.RunId, default));
+            await using (var allow = data.CreateCommand("ALTER TABLE import_work DROP CONSTRAINT reject_anomaly_progress"))
+                await allow.ExecuteNonQueryAsync();
+            var committed = await store.CommitPageAsync(work.RunId, work.Revision, page, default);
+            Assert.Equal(3, committed.NextSourceRow);
+            Assert.Equal(ImportWorkState.Completed, committed.State);
+            Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM archive_rejections"));
+            Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM archive_anomaly_intervals"));
+            Assert.Equal(1L, await Scalar(data, "SELECT count(*) FROM candles"));
+            var summary = await store.ReadAnomalySummaryAsync(market, default);
+            Assert.Equal(2, summary.UnresolvedIntervals);
+            Assert.Equal(2, summary.RejectedRecords);
+            var overlap = new ImportRequest(market.Instrument, 60, market.Start.AddMinutes(1), market.End, market.Provider);
+            var second = await store.GetOrCreateAsync(overlap, RecoverySource, default);
+            second = await store.TransitionAsync(second.RunId, second.Revision, ImportWorkState.Running, null, default);
+            await store.CommitPageAsync(second.RunId, second.Revision,
+                new SourceImportPage(0, 3, overlap.Start, overlap.End, [BulkCandle(2)], 1, true)
+                { Rejections = [page.Rejections[1]] }, default);
+            Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM archive_rejections"));
+            Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM archive_anomaly_intervals"));
+        });
+    }
+
+    [PostgresFact]
+    public async Task RejectionOnlyCheckpointCanResumeWithoutAdvancingTimeBoundary()
+    {
+        await WithBulkDatabase(async data =>
+        {
+            var market = BulkMarket(2);
+            var store = new PostgresImportRecoveryStore(data, TimeProvider.System);
+            var pending = await store.GetOrCreateAsync(market, RecoverySource, default);
+            var work = await store.TransitionAsync(pending.RunId, pending.Revision, ImportWorkState.Running, null, default);
+            var checkpoint = await store.CommitPageAsync(work.RunId, work.Revision,
+                new SourceImportPage(0, 1, market.Start, market.Start, [], 0, false)
+                { Rejections = [new(0, market.Start.AddSeconds(1), market.Start.AddSeconds(10), "fixture", "InvalidMinuteAlignment")] },
+                default);
+            Assert.Equal(1, checkpoint.NextSourceRow);
+            Assert.Equal(market.Start, checkpoint.NextPageStart);
+            Assert.Equal(0, checkpoint.PageCount);
+            var resumed = await store.TransitionAsync(checkpoint.RunId, checkpoint.Revision, ImportWorkState.Running, null, default);
+            var final = await store.CommitPageAsync(resumed.RunId, resumed.Revision,
+                new(1, 2, market.Start, market.End, [BulkCandle(1)], 1, true), default);
+            Assert.Equal(ImportWorkState.Completed, final.State);
+            Assert.Equal(1, final.MissingIntervals);
+            Assert.Equal(1L, await Scalar(data, "SELECT count(*) FROM archive_rejections"));
+        });
+    }
+
+    [PostgresFact]
     public async Task BulkCommitLostAcknowledgementReloadsBothBoundariesWithoutDuplicateAudits()
     {
         await WithBulkDatabase(async dataSource =>

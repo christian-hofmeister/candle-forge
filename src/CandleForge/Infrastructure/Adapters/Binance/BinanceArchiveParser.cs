@@ -68,6 +68,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
         await using var stream = OpenEntry(entry, source);
         var reader = new ArchiveRecordReader(stream, entry, source);
         var candles = new List<Candle>(batchSize);
+        var rejections = new List<ArchiveRejectedRecord>(batchSize);
         BinanceRecord? previous = null;
         long offset = 0, batchStart = resumeSourceRow;
         var firstLine = true;
@@ -91,7 +92,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException or InvalidDataException)
             {
-                throw new InvalidDataException($"Source '{source}', entry '{entry.FullName}', data record {offset}: {exception.Message}", exception);
+                throw ArchiveRecordDiagnostic.Create(source, entry.FullName, offset, exception);
             }
 
             if (offset < resumeSourceRow)
@@ -103,12 +104,22 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
             // Hold a full batch until the next record validates, or EOF validates the ZIP length/CRC.
             if (offset - batchStart == batchSize)
             {
-                yield return new(batchStart, offset, candles.ToArray(), false);
+                var next = record.Candle.OpenTime;
+                var boundary = new DateTimeOffset(next.UtcTicks / TimeSpan.TicksPerMinute * TimeSpan.TicksPerMinute, TimeSpan.Zero);
+                yield return new(batchStart, offset, candles.ToArray(), false)
+                { Rejections = rejections.ToArray(), NextRecordBoundary = boundary };
                 cancellationToken.ThrowIfCancellationRequested();
                 batchStart = offset;
                 candles.Clear();
+                rejections.Clear();
             }
-            if (record != previous && record.Candle.OpenTime >= request.Start && record.Candle.OpenTime < request.End &&
+            if (record.RejectionReason is { } reason)
+            {
+                if (record.Candle.OpenTime < request.End &&
+                    (record.CloseTime >= request.Start || record.Candle.OpenTime >= request.Start))
+                    rejections.Add(new(offset, record.Candle.OpenTime, record.CloseTime, line, reason));
+            }
+            else if (record != previous && record.Candle.OpenTime >= request.Start && record.Candle.OpenTime < request.End &&
                 record.Candle.OpenTime.AddMinutes(1) <= completedThrough)
                 candles.Add(record.Candle);
             previous = record;
@@ -116,7 +127,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
         }
         cancellationToken.ThrowIfCancellationRequested();
         if (offset < resumeSourceRow) throw new InvalidDataException($"Source '{source}': checkpoint exceeds validated source length.");
-        yield return new(batchStart, offset, candles.ToArray(), true);
+        yield return new(batchStart, offset, candles.ToArray(), true) { Rejections = rejections.ToArray() };
     }
 
     private static ZipArchive OpenArchive(Stream stream, string source)
@@ -193,14 +204,17 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
         if ((openTime >= MicrosecondBoundary) != (unit == BinanceArchiveTimestampUnit.Microseconds))
             throw new InvalidDataException("Timestamp unit does not match the Spot archive date.");
         var precision = unit == BinanceArchiveTimestampUnit.Microseconds ? 10 : TimeSpan.TicksPerMillisecond;
-        if (openTime.Ticks % TimeSpan.TicksPerMinute != 0 || closeTime != openTime.AddMinutes(1).AddTicks(-precision))
-            throw new InvalidDataException("Invalid minute alignment or inclusive closing timestamp.");
+        var nextMinute = openTime.AddMinutes(1);
+        // Some historical Spot archives close exactly at the next minute boundary.
+        // Retain the source timestamp for duplicate comparison and keep the completion cutoff unchanged.
+        var rejectionReason = openTime.Ticks % TimeSpan.TicksPerMinute != 0 ? "InvalidMinuteAlignment" :
+            closeTime != nextMinute.AddTicks(-precision) && closeTime != nextMinute ? "InvalidClosingTimestamp" : null;
         var candle = new Candle(openTime, Number(fields[1]), Number(fields[2]), Number(fields[3]), Number(fields[4]), Number(fields[5]));
         var quoteVolume = Number(fields[7]);
         var trades = long.Parse(fields[8], NumberStyles.None, CultureInfo.InvariantCulture);
         var takerBase = Number(fields[9]);
         var takerQuote = Number(fields[10]);
-        return new(candle, closeTime, quoteVolume, trades, takerBase, takerQuote, Number(fields[11]));
+        return new(candle, closeTime, quoteVolume, trades, takerBase, takerQuote, Number(fields[11]), rejectionReason);
     }
 
     private static DateTimeOffset Timestamp(string value, BinanceArchiveTimestampUnit unit)
@@ -212,7 +226,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
     private static decimal Number(string value) => BinanceDecimal.Parse(value);
 
     private sealed record BinanceRecord(Candle Candle, DateTimeOffset CloseTime, decimal QuoteVolume,
-        long Trades, decimal TakerBase, decimal TakerQuote, decimal Ignore);
+        long Trades, decimal TakerBase, decimal TakerQuote, decimal Ignore, string? RejectionReason);
 
     private sealed class ArchiveRecordReader(Stream stream, ZipArchiveEntry entry, string source)
     {
@@ -227,7 +241,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
             try { return await ReadCoreAsync(cancellationToken); }
             catch (Exception exception) when (exception is IOException or InvalidDataException)
             {
-                throw new InvalidDataException($"Source '{source}', entry '{entry.FullName}', data record {offset}: {exception.Message}", exception);
+                throw ArchiveRecordDiagnostic.Create(source, entry.FullName, offset, exception);
             }
         }
 

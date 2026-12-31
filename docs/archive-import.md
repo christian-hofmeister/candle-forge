@@ -70,6 +70,11 @@ measuring the deployment. Split larger ranges deliberately within `MaxArchives`.
 
 ## Workflow, overlap and source changes
 
+V10 records recoverable timing anomalies atomically with source checkpoints and
+automatically attempts bounded REST repair after each completed archive. See
+[archive anomaly recovery](archive-anomaly-recovery.md) for audit tables, retry
+semantics and operational queries.
+
 1. Validate/resolve the selected range and bounded monthly/daily plan.
 2. Acquire the provider/instrument/interval writer lease.
 3. Download a fresh artifact and apply B04's checksum policy.

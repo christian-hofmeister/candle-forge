@@ -49,8 +49,14 @@ Decimals use an unsigned invariant fixed-point representation. Overflow, underfl
 or rounding that would change the numeric value fail explicitly. Additional trailing
 fractional zeros are allowed when the numeric value remains exactly representable.
 
-Opening times must align to UTC minutes. Closing times are inclusive and must equal
-the following minute minus one source timestamp unit (one millisecond or microsecond).
+Opening times must align to UTC minutes. Closing times must equal the following
+minute minus one source timestamp unit (one millisecond or microsecond), or the
+exact following minute boundary. The latter occurs in the September 2017 BTCUSDT
+Spot monthly archive. The original source close timestamp remains part of duplicate
+comparison; the exclusive completion cutoff and candle identity remain unchanged.
+Invalid minute alignment and closing duration are audited as rejected source records,
+and excluded from emitted candles. Other record validation remains strict.
+See [archive anomaly recovery](archive-anomaly-recovery.md).
 Domain OHLC rules apply; all quantity fields are nonnegative and trade counts are
 nonnegative integers. Zero-volume candles are valid.
 
@@ -67,7 +73,7 @@ and out-of-order records fail, including across batch boundaries. Retaining one
 previous provider record suffices because the input must be ordered.
 
 `SourceRowStart` and `SourceRowEnd` describe a zero-based half-open range of consumed
-data records, including filtered records and duplicates. Headers do not count.
+data records, including filtered, rejected and duplicate records. Headers do not count.
 Each batch consumes at most the configured number of records and can contain zero
 candles. The final batch may also consume zero records for an empty source.
 
@@ -75,11 +81,16 @@ The parser retains a full batch until the next record validates or source exhaus
 validates the entry length and CRC32. Only validated exhaustion emits `IsFinal=true`.
 This detects structural ZIP corruption; published archive checksum verification is
 still a separate B04 responsibility. An invalid later record may follow already
-emitted non-final batches; it must never be treated as successful source completion.
+emitted non-final batches; unrecoverable record failures must never be treated as
+successful source completion.
 
 Cancellation is checked during reading, parsing and iterator resumption. Errors carry
 the source, CSV entry and zero-based data-record position where available. Entry or
-directory failures have source-level context. The parser never advances a persisted
+directory failures have source-level context. CLI failure diagnostics include a
+zero-based record offset and fixed validation reason for record failures, plus
+public Binance archive identifiers when their format is recognized. Untrusted
+source names, entry names and raw exception messages are excluded from CLI output.
+The parser never advances a persisted
 checkpoint or marks import work complete.
 
 These are source batches, not `SourceImportPage` persistence pages. The B05 assembler
