@@ -4,14 +4,22 @@ Last updated: 2026-12-31
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. **B10 — Linux scheduling and restart recovery** is in progress. Staging units and scripts are available; daily runs and coverage evidence still need validation.
+Roadmap milestones **1–8: reliable historical market data infrastructure**. **B11 — Data quality reporting** is implemented locally and pending PostgreSQL and staging validation. B10 staging deployment and sync succeeded, while daily runs and coverage evidence still need validation.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V8, adding repair runs and before/after change records.
+The latest schema is V9, adding durable CLI sync attempt outcomes.
 
 ## Completed
+
+- B11 implementation: JSON status command with automatic or explicit verification scope,
+  shared repeatable-read metadata and verification, nullable completeness, freshness and
+  sync outcome, and separate daily status timers. V9 tracks new sync invocations.
+  See [market data quality status](market-data-status.md).
+  Release solution build passed with zero warnings/errors and 338 unit/adapter tests passed.
+  PostgreSQL integration tests were added to existing verification and repair fixtures
+  but could not run because Docker Desktop's Linux engine was unavailable.
 
 - B09: explicit bounded Binance REST repair inserts missing candles and optionally replaces invalid values. Valid conflicts are retained, changes and provenance commit atomically under the series writer lease, and B08 runs again after commit. See [historical repair](historical-repair.md).
 
@@ -284,8 +292,8 @@ The latest schema is V8, adding repair runs and before/after change records.
 
 ## Next Steps
 
-Apply V8 before using the updated binaries. Finish B10 staging validation and
-document coverage records before production scheduling.
+Apply V9 before using the updated binaries. Validate the B11 status report and
+daily timer on staging, and document coverage records before production scheduling.
 
 1. Provision the documented deployment credentials and verify the migration stage on staging.
 2. Observe the daily verify and repair runs and verify a bounded archive import on staging.

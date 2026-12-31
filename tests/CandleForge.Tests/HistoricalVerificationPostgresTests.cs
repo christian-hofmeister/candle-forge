@@ -41,6 +41,25 @@ public sealed partial class PostgresTests
             Assert.Equal(1, report.Invalid);
             Assert.Equal(4, report.Expected);
             Assert.Equal(2, report.ExitCode);
+            var attempts = new PostgresSyncAttemptStore(data);
+            var successful = Guid.NewGuid();
+            await attempts.StartAsync(successful, "BTCUSDT", start, default);
+            await attempts.FinishAsync(successful, "Succeeded", start.AddMinutes(1), default);
+            var failed = Guid.NewGuid();
+            await attempts.StartAsync(failed, "BTCUSDT", start.AddMinutes(2), default);
+            await attempts.FinishAsync(failed, "Failed", start.AddMinutes(3), default);
+            var status = await new BuildMarketStatus(new PostgresVerificationReader(data),
+                new RestSyncTests.Clock(start.AddMinutes(4)))
+                .ExecuteAsync("binance-spot", "BTCUSDT", 60, null, null, default);
+            Assert.Equal(market, status.Verification.Market);
+            Assert.Equal(report.Actual, status.Verification.Actual);
+            Assert.Equal(report.Invalid, status.Verification.Invalid);
+            Assert.Equal(report.Missing, status.Verification.Missing);
+            Assert.Equal(50m, status.CompletenessPercentage);
+            Assert.Equal(start, status.Progress.EarliestCandle);
+            Assert.Equal(start.AddMinutes(1), status.Progress.LastSuccessfulSync);
+            Assert.Equal("Failed", status.Progress.LastSyncOutcome);
+            Assert.Equal(2, status.ExitCode);
             await using var unchanged = data.CreateCommand("""
                 SELECT (SELECT count(*) FROM candles), (SELECT count(*) FROM import_runs),
                        (SELECT count(*) FROM sync_progress), (SELECT sum(volume) FROM candles)

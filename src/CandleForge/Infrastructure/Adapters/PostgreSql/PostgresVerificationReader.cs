@@ -5,9 +5,17 @@ using Npgsql;
 
 namespace CandleForge.Infrastructure.Adapters.PostgreSql;
 
-public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IVerificationReader
+public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IVerificationReader, IMarketStatusReader
 {
-    public async Task<IVerificationSnapshot> OpenAsync(ImportRequest market, CancellationToken cancellationToken)
+    public async Task<IVerificationSnapshot> OpenAsync(ImportRequest market, CancellationToken cancellationToken) =>
+        (await OpenSnapshotAsync(market, market.End, false, false, cancellationToken)).Snapshot;
+
+    public Task<(ImportRequest Scope, MarketStatusMetadata Metadata, IVerificationSnapshot Snapshot)> OpenStatusAsync(
+        ImportRequest market, DateTimeOffset completedCutoff, bool automaticScope, CancellationToken cancellationToken) =>
+        OpenSnapshotAsync(market, completedCutoff, true, automaticScope, cancellationToken);
+
+    private async Task<(ImportRequest Scope, MarketStatusMetadata Metadata, IVerificationSnapshot Snapshot)> OpenSnapshotAsync(
+        ImportRequest market, DateTimeOffset completedCutoff, bool status, bool automaticScope, CancellationToken cancellationToken)
     {
         var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         NpgsqlTransaction? transaction = null;
@@ -17,8 +25,21 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
             await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
                 await readOnly.ExecuteNonQueryAsync(cancellationToken);
             var snapshot = new Snapshot(connection, transaction, market);
+            var metadata = status ? await snapshot.ReadStatusAsync(completedCutoff, cancellationToken) : new MarketStatusMetadata(null, null, null, null, null, null, null, null, null);
+            if (automaticScope)
+            {
+                var start = new[] { metadata.EarliestCandle, metadata.RequestedStart, metadata.SyncStart }
+                    .Where(x => x.HasValue && x < market.End).Min();
+                if (start is { } first)
+                {
+                    var ticks = market.IntervalSeconds * TimeSpan.TicksPerSecond;
+                    market = new ImportRequest(market.Instrument, market.IntervalSeconds,
+                        new DateTimeOffset(first.UtcTicks / ticks * ticks, TimeSpan.Zero), market.End, market.Provider);
+                }
+                snapshot.SetScope(market);
+            }
             await snapshot.InitializeAsync(cancellationToken);
-            return snapshot;
+            return (market, metadata, snapshot);
         }
         catch
         {
@@ -36,6 +57,48 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
         public long ProvenanceConflicts { get; private set; }
         public long OmittedProvenance { get; private set; }
         public IReadOnlyList<VerificationProvenance> Provenance { get; private set; } = [];
+
+        public void SetScope(ImportRequest scope) => market = scope;
+
+        public async Task<MarketStatusMetadata> ReadStatusAsync(DateTimeOffset completedCutoff, CancellationToken cancellationToken)
+        {
+            await using var command = Command("""
+                WITH series AS (SELECT id FROM providers WHERE code = $1)
+                SELECT
+                    (SELECT min(open_time) FROM candles WHERE provider_id = (SELECT id FROM series)
+                        AND instrument = $2 AND interval_seconds = $3),
+                    (SELECT max(open_time) FROM candles WHERE provider_id = (SELECT id FROM series)
+                        AND instrument = $2 AND interval_seconds = $3
+                        AND open_time <= $4 - make_interval(secs => $3)),
+                    (SELECT min(start_time) FROM (
+                        SELECT requested_start AS start_time FROM import_runs WHERE provider_id = (SELECT id FROM series)
+                            AND instrument = $2 AND interval_seconds = $3
+                        UNION ALL
+                        SELECT listed_at FROM market_coverage WHERE provider_id = (SELECT id FROM series)
+                            AND instrument = $2 AND interval_seconds = $3
+                    ) starts),
+                    (SELECT start_time FROM sync_progress WHERE provider_id = (SELECT id FROM series)
+                        AND instrument = $2 AND interval_seconds = $3),
+                    (SELECT cursor_time FROM sync_progress WHERE provider_id = (SELECT id FROM series)
+                        AND instrument = $2 AND interval_seconds = $3),
+                    (SELECT max(committed_at) FROM sync_pages WHERE provider_id = (SELECT id FROM series)
+                        AND instrument = $2 AND interval_seconds = $3),
+                    (SELECT max(finished_at) FROM sync_attempts WHERE provider = $1 AND instrument = $2
+                        AND $3 = 60 AND outcome = 'Succeeded'),
+                    latest.started_at, latest.outcome
+                FROM (SELECT 1) anchor LEFT JOIN LATERAL (
+                    SELECT started_at, outcome FROM sync_attempts
+                    WHERE provider = $1 AND instrument = $2 AND $3 = 60
+                    ORDER BY started_at DESC, id DESC LIMIT 1
+                ) latest ON true
+                """);
+            command.Parameters.AddWithValue(completedCutoff);
+            await using var rows = await command.ExecuteReaderAsync(cancellationToken);
+            await rows.ReadAsync(cancellationToken);
+            DateTimeOffset? Timestamp(int index) => rows.IsDBNull(index) ? null : rows.GetFieldValue<DateTimeOffset>(index);
+            return new(Timestamp(0), Timestamp(1), Timestamp(2), Timestamp(3), Timestamp(4),
+                Timestamp(5), Timestamp(6), Timestamp(7), rows.IsDBNull(8) ? null : rows.GetString(8));
+        }
 
         private NpgsqlCommand Command(string sql)
         {

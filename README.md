@@ -645,6 +645,10 @@ See [database audit timestamp semantics and upgrade tests](docs/database-audit-t
 ### Read-only historical verification (B08)
 
 After applying Flyway V7, use the verify command to inspect a completed UTC range.
+With V9, `status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]`
+produces an on-demand quality and synchronization report. See
+[market data quality status](docs/market-data-status.md) for the scope, JSON
+fields, exit codes and daily timer setup.
 Coverage requires documented listing and exception records. See [historical verification](docs/historical-verification.md) for usage and exit codes.
 
 ### Explicit historical repair (B09)

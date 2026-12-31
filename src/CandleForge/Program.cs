@@ -21,6 +21,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("       CandleForge import-archive SYMBOL [START_UTC END_UTC] (Binance Spot, one minute)");
     Console.WriteLine("       CandleForge sync SYMBOL [BOOTSTRAP_START_UTC] (Binance Spot, completed one-minute tail)");
     Console.WriteLine("       CandleForge verify PROVIDER INSTRUMENT INTERVAL_SECONDS START_UTC END_UTC");
+    Console.WriteLine("       CandleForge status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]");
     Console.WriteLine("       CandleForge repair SYMBOL START_UTC END_UTC [--replace-invalid] (Binance Spot, max 1000 minutes)");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
@@ -35,18 +36,19 @@ try
 {
     var repair = args[0] == "repair" && (args.Length == 4 || args.Length == 5 && args[4] == "--replace-invalid");
     var verify = args[0] == "verify" && args.Length == 6;
+    var status = args[0] == "status" && args.Length is 4 or 6;
     var checkDatabase = args[0] == "check-db" && args.Length == 1;
     var simulate = args[0] == "simulate" && args.Length == 2;
     var report = args[0] == "report" && args.Length == 2;
     var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
     var sync = args[0] == "sync" && args.Length is 2 or 3;
-    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && !status && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
     var repairRequest = repair ? new ImportRequest(args[1], 60, ParseUtc(args[2]), ParseUtc(args[3]), MarketProviders.BinanceSpot) : null;
     var verificationRequest = verify ? new ImportRequest(args[2], int.Parse(args[3], CultureInfo.InvariantCulture), ParseUtc(args[4]), ParseUtc(args[5]), args[1]) : null;
-    var request = checkDatabase || simulate || report || archiveImport || sync || verify || repair ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var request = checkDatabase || simulate || report || archiveImport || sync || verify || repair || status ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
     var syncStart = sync && args.Length == 3 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
@@ -54,7 +56,7 @@ try
     if (request?.Provider == MarketProviders.BinanceSpot && request.IntervalSeconds != 60)
         throw new ArgumentException("Binance archive imports support one-minute candles only.");
     var builder = Host.CreateApplicationBuilder();
-    if (verify || repair) builder.Logging.ClearProviders();
+    if (verify || repair || status) builder.Logging.ClearProviders();
     if (repair) builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
@@ -68,7 +70,11 @@ try
         .Validate(options => options.IsValid(), "Invalid Throttle policies.").ValidateOnStart();
     builder.Services.AddSingleton<IRequestThrottle, PostgresRequestThrottle>();
     builder.Services.AddTransient<SynchronizeRestTail>();
+    builder.Services.AddSingleton<ISyncAttemptStore, PostgresSyncAttemptStore>();
+    builder.Services.AddTransient<TrackRestSynchronization>();
     builder.Services.AddSingleton<IVerificationReader, PostgresVerificationReader>();
+    builder.Services.AddSingleton<IMarketStatusReader, PostgresVerificationReader>();
+    builder.Services.AddTransient<BuildMarketStatus>();
     builder.Services.AddTransient<VerifyHistoricalData>();
     builder.Services.AddTransient<RepairHistoricalData>();
     builder.Services.AddHttpClient<IRestCandleSource, BinanceRestCandleSource>(client => client.Timeout = Timeout.InfiniteTimeSpan)
@@ -154,9 +160,18 @@ try
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             exitCode = result.ExitCode;
         }
+        else if (status)
+        {
+            var result = await host.Services.GetRequiredService<BuildMarketStatus>().ExecuteAsync(
+                args[1], args[2], int.Parse(args[3], CultureInfo.InvariantCulture),
+                args.Length == 6 ? ParseUtc(args[4]) : null,
+                args.Length == 6 ? ParseUtc(args[5]) : null, lifetime.ApplicationStopping);
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            exitCode = result.ExitCode;
+        }
         else if (sync)
         {
-            var result = await host.Services.GetRequiredService<SynchronizeRestTail>().ExecuteAsync(args[1], syncStart, lifetime.ApplicationStopping);
+            var result = await host.Services.GetRequiredService<TrackRestSynchronization>().ExecuteAsync(args[1], syncStart, lifetime.ApplicationStopping);
             Console.WriteLine($"REST sync {result.RunId}: {result.Pages} pages, {result.Candles} observed candles, {result.MissingIntervals} unresolved intervals; completed cutoff {result.Cutoff:O}. Historical coverage is not verified.");
             exitCode = result.ExitCode;
         }
