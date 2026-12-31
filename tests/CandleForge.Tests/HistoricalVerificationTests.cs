@@ -54,6 +54,22 @@ public sealed class HistoricalVerificationTests
         Assert.Equal(0, report.Missing);
         Assert.Equal(6, report.UnknownIntervals);
         Assert.Equal(2, report.ExitCode);
+        var status = new MarketStatusReport(report, new(null, null, null, null, null, null, null, null, null));
+        Assert.Null(status.CompletenessPercentage);
+        Assert.Equal("Unknown", status.CoverageState);
+        Assert.Equal("FreshSnapshot", status.FindingsState);
+    }
+
+    [Fact]
+    public async Task ValidEmptyRangeAndStaleSynchronizationRemainDistinct()
+    {
+        var coverage = new MarketCoverage(Start.AddMinutes(6), null, Start.AddDays(1), "listing", []);
+        var verification = await new VerifyHistoricalData(new Reader(coverage), new Clock()).ExecuteAsync(Request(), default);
+        var status = new MarketStatusReport(verification, new(null, null, null, Start, Start, null, null, null, null));
+        Assert.Equal("ValidEmptyRange", status.CoverageState);
+        Assert.Null(status.CompletenessPercentage);
+        Assert.Equal("Stale", status.SyncFreshness);
+        Assert.Equal(2, status.ExitCode);
     }
 
     [Fact]

@@ -47,6 +47,13 @@ public sealed partial class PostgresTests
             var repeat = await RepairCase(data, new SyncSource()).ExecuteAsync(market, true, default);
             Assert.Equal(new RepairCounts(0, 0, 4, 0, 0, 0), repeat.Counts);
             Assert.Equal(0, repeat.ExitCode);
+            var quality = await new BuildMarketStatus(new PostgresVerificationReader(data),
+                new RestSyncTests.Clock(market.End))
+                .ExecuteAsync(market.Provider, market.Instrument, 60, market.Start, market.End, default);
+            Assert.Equal(100m, quality.CompletenessPercentage);
+            Assert.Equal(4, quality.Verification.Actual);
+            Assert.Equal(0, quality.Verification.Invalid);
+            Assert.Equal(0, quality.Verification.Missing);
             Assert.Equal(2L, await Scalar(data, "SELECT count(*) FROM repair_changes WHERE action='Inserted'"));
             Assert.Equal(0L, await Scalar(data, "SELECT count(*) FROM sync_progress"));
             Assert.Equal(2, snapshot.Candles.Count);

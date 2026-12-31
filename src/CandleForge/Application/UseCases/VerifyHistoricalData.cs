@@ -16,6 +16,12 @@ public sealed class VerifyHistoricalData(
             throw new ArgumentException("Verification requires completed candles before the current interval.");
 
         await using var snapshot = await reader.OpenAsync(market, cancellationToken);
+        return await VerifySnapshotAsync(market, snapshot, verifiedAt, cancellationToken);
+    }
+
+    internal static async Task<VerificationReport> VerifySnapshotAsync(ImportRequest market,
+        IVerificationSnapshot snapshot, DateTimeOffset verifiedAt, CancellationToken cancellationToken)
+    {
         var step = TimeSpan.FromSeconds(market.IntervalSeconds);
         var segments = CoverageSegments(market, snapshot.Coverage, step);
         var findings = new List<VerificationFinding>();

@@ -17,6 +17,7 @@ such as BTCUSDT. Both environments use the shared scripts in `deploy/systemd`.
 | Sync | Every five minutes |
 | Verify | 02:15 daily |
 | Repair | 02:45 daily |
+| Status | 03:30 daily |
 
 For example, the sync timers are named
 `candle-forge-sync-staging@BTCUSDT.timer` and
@@ -26,7 +27,7 @@ own Linux account. Each timer points to the service with the same name.
 
 ## Installation
 
-Apply Flyway through V8 to the target database. Publish the CLI for Linux with
+Apply Flyway through V9 to the target database. Publish the CLI for Linux with
 `dotnet publish src/CandleForge/CandleForge.csproj -c Release -r linux-x64 --self-contained false`.
 The VPS needs the matching .NET runtime, Bash, Python 3 and GNU date.
 Place the published files and the shared verify-window.sh and repair-window.py
@@ -58,6 +59,7 @@ For staging, enable the instances with
 sudo systemctl enable --now candle-forge-sync-staging@BTCUSDT.timer
 sudo systemctl enable --now candle-forge-verify-staging@BTCUSDT.timer
 sudo systemctl enable --now candle-forge-repair-staging@BTCUSDT.timer
+sudo systemctl enable --now candle-forge-status-staging@BTCUSDT.timer
 ```
 
 Use the production names only after preparing the production installation,

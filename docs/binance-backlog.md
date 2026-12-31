@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B09 implemented; B10 is in staging validation; B11 remains proposed.
+Status: B01–B09 implemented; B10 has passed staging deployment and sync validation; B11 implementation is pending PostgreSQL and staging validation.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
