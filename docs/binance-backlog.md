@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B09 implemented; B10–B11 remain proposed implementation tasks.
+Status: B01–B09 implemented; B10 is in staging validation; B11 remains proposed.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,7 +22,7 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B10 is the next implementation task; B01–B09 contracts, storage, parsing, download,
+B10 is in staging validation; B01–B09 contracts, storage, parsing, download,
 bulk persistence, resumable archive imports, REST sync, verification and repair are implemented.
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
@@ -213,6 +213,10 @@ Acceptance criteria:
 See [historical repair](historical-repair.md) for the CLI and conflict policy.
 
 ## B10 — Schedule the pipeline on Linux
+
+Staging units and scripts are in `deploy/systemd`. The bounded sync recovery
+test passed. Daily runs and documented coverage remain to be verified before
+production scheduling. See [Linux scheduling](linux-market-data.md).
 
 Acceptance criteria:
 
