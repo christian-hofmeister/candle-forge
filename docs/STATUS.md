@@ -5,18 +5,28 @@ Last updated: 2026-12-31
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. B11 status
-and sync-attempt tracking were verified on staging. Production v0.2.1 is deployed;
-the BTCUSDT historical import is interrupted in December 2017 at source row 3000.
-Issue #53 implements archive anomaly recovery for target v0.2.2. Daily coverage
-evidence and live production recovery still require validation.
+and sync-attempt tracking were verified on staging. The operator deployed v0.2.2
+to production, completed the BTCUSDT archive import from August 2017 to December
+2026, resumed REST synchronization and enabled all four production timers.
+Production has documented listing coverage and 28 exceptions (8,309 minutes).
+The operator identified 318 remaining historical missing intervals; the full
+post-classification status report has not yet been confirmed.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V10, adding durable archive rejections, affected minute
-identities and REST repair attempt audit records.
+The latest schema is V11, adding atomic extension of documented coverage to the
+committed REST cursor and a persistent coverage metadata change history.
 
 ## Completed
+
+- Issue #67: extend existing, connected market coverage on every committed REST
+  page, capped by delisting and the completed cutoff. Preserve listing, evidence
+  and exceptions; expected missing intervals remain visible. Coverage, candles,
+  page provenance and cursor commit atomically under the series writer lease.
+  V11 records baseline snapshots, manual edits and automatic extensions with
+  previous/new values, database timestamps, roles and sync page provenance.
+  See [REST synchronization](rest-sync.md#automatic-extension-of-documented-coverage-v11).
 
 - Issue #53 (target v0.2.2): quarantine parseable timing anomalies with raw source
   records, source identity and offsets; commit rejection audit, affected intervals,
@@ -29,8 +39,8 @@ identities and REST repair attempt audit records.
   passed. Flyway V10 migrate/validate and 45 PostgreSQL tests passed on disposable
   PostgreSQL 19.0, followed by all three focused anomaly integration tests after
   the final recovery changes (including the new rejection-only checkpoint test).
-  Test containers were removed. Live Binance repair and production resume remain
-  unverified.
+  Test containers were removed. Production resume and REST anomaly repair were
+  subsequently confirmed by the operator (21,551 intervals repaired).
 
 - Production archive compatibility fix (issue #51, target v0.2.1): accept either
   the inclusive final timestamp unit or exact next-minute close boundary in Binance
@@ -146,39 +156,11 @@ identities and REST repair attempt audit records.
 
 ## Work in Progress
 
-- Production deployment paths now use `/opt/candleforge-production` in Jenkins
-  scripts and production systemd templates. Existing VPS services require a
-  coordinated path migration before deploying this revision. See
-  [Jenkins setup](jenkins.md#migrating-an-existing-production-directory).
-  VPS migration and Linux deployment verification are pending.
-
-- Jenkins now packages the market-data CLI and its verification and repair scripts.
-  Eligible staging and release builds deploy a versioned directory and switch the
-  active symlink after a CLI help check. The one-time VPS directory conversion
-  and live Jenkins deployment remain to be verified. Systemd units and secrets
-  remain administrator-managed. See [Jenkins setup](jenkins.md#market-data-deployment).
-  The local CLI Release build and portable publish/help check passed. Bash execution
-  was blocked by the Windows sandbox, so the Linux deployment script and Jenkins
-  pipeline still require verification on the agent.
-
-- B10 now provides separate staging and production systemd templates and
-  environment examples. Existing staging timers still use the original names
-  until the documented migration is performed. Production templates have not
-  been deployed. See [Linux scheduling](linux-market-data.md).
-
-- B10: staging runs the BTCUSDT sync timer every five minutes and has daily
-  verify and repair timers enabled. A bounded pause and recovery advanced the
-  cursor from 09:35 to 09:56 UTC on 2026-12-31. A database query confirmed no
-  missing minutes from 09:35 through 09:55. Verify and repair returned 2 for
-  unknown coverage, and no repair was made. Observe the daily timer runs and
-  document coverage before production rollout. Multi-day outages require
-  explicit verification of missed days. See [Linux scheduling](linux-market-data.md).
-
-- Deployment code is complete; provision `candleforge-staging-flyway` and
-  `candleforge-production-flyway` Jenkins Secret file credentials and verify the live
-  staging deployment before releasing a new production tag. This has not been run on the VPS.
-- Verify a bounded archive import on the VPS before scaling; live provider ingestion
-  has not been run. Verify bounded REST sync on the VPS before scaling; B08 is next.
+- The operator confirmed separate staging and production paths, versioned
+  market-data deployments via Jenkins, Flyway migrations through V10 and all four
+  environment-specific BTCUSDT timers. See [Jenkins setup](jenkins.md) and
+  [Linux scheduling](linux-market-data.md). Observe the scheduled daily runs.
+- V11 live deployment and coverage extension verification are pending.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -239,13 +221,14 @@ identities and REST repair attempt audit records.
 
 ## Known Issues
 
-- Live Binance archive/REST ingestion has not been verified on the VPS. Sync progress
-  records processed ranges; verification requires operator-supplied coverage evidence.
+- Production historical gaps still require review; 318 missing intervals were
+  identified after classifying documented interruptions. Coverage requires
+  operator-supplied listing and trading calendar evidence.
 - Legacy Coinbase audits do not become resumable checkpoints. The console still replays
   a requested Coinbase range under a new run ID. Binance uses source-backed replay;
   restart rereads compressed prefixes rather than seeking directly inside ZIP data.
-- Missing intervals can be verified and repaired. Series-wide status reports
-  remain B11. Scheduled daily jobs need documented coverage to return success.
+- Missing intervals can be verified and repaired. Scheduled daily jobs need
+  documented coverage and resolved findings to return success.
 - Shared writer protection requires cooperative lease use and session-affine database
   access. B04 storage limits are per-process; separate processes need separate budgets.
   No authoritative listing-history discovery or machine-wide temporary-storage quota exists.
@@ -257,9 +240,20 @@ identities and REST repair attempt audit records.
 - Legacy Coinbase upserts overwrite stored candle values. Source-backed writes reject
   conflicts. B09 audits invalid-value replacements only; valid conflicts require manual investigation.
 - Web deployment uses in-place synchronization with migration downtime and no automatic
-  application/database rollback. Market data scheduling is currently staged only.
+  application/database rollback.
 
 ## Build and Test Status
+
+- Issue #67 (2026-12-31): Release solution build passed with zero warnings and
+  errors; all 351 unit/adapter tests passed. Flyway V11 migrate and validate
+  passed on disposable PostgreSQL 19.0. The full integration run passed 51 of
+  52 tests; the remaining test expected too few pages after overlap replay.
+  After correcting that expectation and extending the lost-acknowledgement
+  regression, all seven focused PostgreSQL tests passed on a new disposable
+  database. Covered cases include partial failure, atomic rollback, missing
+  candles and exceptions, delisting, isolation, manual corrections, no-op
+  replay and V10 upgrade. Both test containers were removed. V11 has not yet
+  been deployed on the VPS.
 
 - B09 (2026-12-30): Release build passed with zero warnings/errors. Three deterministic repair tests and two PostgreSQL repair tests passed using disposable PostgreSQL 19.0 and Flyway V8. All 380 .NET tests passed without skips against disposable PostgreSQL 19.0 with Flyway V8. The temporary container was removed. No live Binance repair or staging deployment was performed.
 
@@ -314,18 +308,16 @@ identities and REST repair attempt audit records.
   Real Flyway migrate/validate applied V1–V4 from the published API artifact against a
   disposable PostgreSQL 19 container; temporary credentials/container were removed.
   Jenkins controller syntax/runtime and live VPS deployments remain unverified.
-- No live Binance request or full-history import has been verified. B05 measurements
-  are local synthetic fixtures, not a VPS or end-to-end ingestion benchmark.
+- B05 measurements are local synthetic fixtures. Live production BTCUSDT ingestion
+  has since been confirmed by the operator.
 - Frontend unchanged; its previous verification remains 14 Node tests, TypeScript
   checking and Vite production build passing.
 
 ## Next Steps
 
-Apply V10 before using the updated binaries. Deploy v0.2.2, resume the original
-production BTCUSDT import, inspect the anomaly and repair audit, and validate data
-quality before scheduling production synchronization.
-
-1. Provision the documented deployment credentials and verify the migration stage on staging.
-2. Observe the daily verify and repair runs and verify a bounded archive import on staging.
-3. Re-measure the bulk path on the VPS with bounded fixtures before scaling.
-4. Verify a bounded end-to-end archive import before any full-history ingestion.
+1. Deploy V11 and the updated CLI via Jenkins to staging. Verify coverage extension
+   and audit history with an existing documented series, then release to production.
+2. Observe the first committed production REST page and confirm the documented
+   boundary and the corresponding sync page audit. Run the full status report.
+3. Implement simulation handling of trading interruptions and unresolved gaps
+   before expanding strategy evaluation capabilities.

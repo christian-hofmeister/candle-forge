@@ -27,7 +27,7 @@ own Linux account. Each timer points to the service with the same name.
 
 ## Installation
 
-Apply Flyway through V10 to the target database. Publish the CLI for Linux with
+Apply Flyway through V11 to the target database. Publish the CLI for Linux with
 `dotnet publish src/CandleForge/CandleForge.csproj -c Release -r linux-x64 --self-contained false`.
 The VPS needs the matching .NET runtime, Bash, Python 3 and GNU date.
 Place the published files and the shared verify-window.sh and repair-window.py

@@ -1,6 +1,6 @@
 # Completed REST tail synchronization (B07)
 
-Apply Flyway V6 before running the new binaries. Existing migrations, archive source
+Apply Flyway through V11 before running the current binaries. Existing migrations, archive source
 offsets, Coinbase import syntax and simulation snapshots are unchanged.
 
 ## Commands and baseline
@@ -75,6 +75,46 @@ overlap. It never trusts a client-side guess about whether the last page committ
 Each retry invocation has a new run UUID; page observations may overlap, candles
 remain unique. `sync_pages` missing counts are observations, not a series-wide
 deduplicated quality report (B11).
+
+## Automatic extension of documented coverage (V11)
+
+Each committed REST page can advance an existing `market_coverage.documented_until`
+for the same provider, instrument and interval to the committed cursor, capped at
+the recorded delisting time. The cursor is bounded by the invocation's completed
+minute cutoff. The documented boundary must be aligned and at or after the sync
+baseline; an operator must review and connect coverage that ends before that baseline.
+Sync does not create coverage records or infer the listing date, trading calendar,
+exceptions or evidence. The existing calendar remains the basis for expected minutes.
+
+The extension and its audit are committed atomically with the candles, page and
+sync cursor under the series writer lease. Empty and short responses also advance
+the expected coverage when committed, with missing candles still reported by
+verification. A failed uncommitted page leaves the boundary unchanged, committed
+pages survive a later failure, and replay never moves the boundary backwards.
+A no-op invocation without a page makes no coverage change. Concurrent manual
+corrections are taken into account by locking the coverage row before extending it.
+
+V11 captures existing coverage and exceptions as baseline snapshots in
+`market_coverage_changes`. Subsequent manual inserts, updates and deletes record
+the previous and new values, database timestamp and role. Automatic extensions
+also reference the committed `sync_pages` identity and log both boundaries.
+`market_coverage.last_sync_page_id` links to the last automatic extension page;
+the history retains subsequent manual corrections. To inspect the history:
+
+```sql
+SELECT c.changed_at, c.changed_by, c.record_kind, c.change_kind,
+       c.previous_values->>'documented_until' AS previous_until,
+       c.new_values->>'documented_until' AS new_until, c.sync_page_id
+FROM market_coverage_changes c
+JOIN providers p ON p.id = c.provider_id
+WHERE p.code = 'binance-spot' AND c.instrument = 'BTCUSDT'
+  AND c.interval_seconds = 60
+ORDER BY c.id DESC;
+```
+
+Extend coverage deliberately via an operator-reviewed correction if the sync
+baseline is disconnected. The next newly committed page resumes automatic
+extension. Missing expected intervals remain visible to verification and repair.
 
 ## Shared provider throttle
 

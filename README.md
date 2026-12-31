@@ -649,7 +649,10 @@ With V10, `status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]`
 produces an on-demand quality and synchronization report. See
 [market data quality status](docs/market-data-status.md) for the scope, JSON
 fields, exit codes and daily timer setup.
-Coverage requires documented listing and exception records. See [historical verification](docs/historical-verification.md) for usage and exit codes.
+Coverage requires documented listing and exception records. V11 extends an existing
+documented coverage boundary on committed REST pages and records audited changes.
+See [historical verification](docs/historical-verification.md) and
+[REST synchronization](docs/rest-sync.md#automatic-extension-of-documented-coverage-v11).
 
 ### Explicit historical repair (B09)
 

@@ -86,7 +86,7 @@ public sealed class PostgresMarketWriterLock(NpgsqlDataSource source, TimeProvid
             var access = new PostgresConnectionAccess(connection, market, () => disposed == 0 && !lost.IsCancellationRequested);
             Candles = new PostgresCandleStore(access);
             Recovery = new PostgresImportRecoveryStore(access, time, persistence);
-            Sync = new PostgresSyncProgressStore(access);
+            Sync = new PostgresSyncProgressStore(access, logger);
             Repair = new PostgresRepairStore(access);
         }
 

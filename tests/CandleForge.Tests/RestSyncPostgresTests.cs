@@ -124,12 +124,16 @@ public sealed partial class PostgresTests
     {
         await WithBulkDatabase(async source =>
         {
+            await SeedCoverageAsync(source);
             await Assert.ThrowsAsync<IOException>(() => SyncCase(new LostSyncAckLock(WriterLock(source)), new SyncSource(), 4)
                 .ExecuteAsync("BTCUSDT", RestSyncTests.Start, default));
             Assert.Equal(RestSyncTests.Start.AddMinutes(2).UtcDateTime, await Scalar(source, "SELECT cursor_time FROM sync_progress"));
+            Assert.Equal(RestSyncTests.Start.AddMinutes(2).UtcDateTime, await CoverageEnd(source));
             await SyncCase(WriterLock(source), new SyncSource(), 4).ExecuteAsync("BTCUSDT", null, default);
             Assert.Equal(4L, await Scalar(source, "SELECT count(*) FROM candles"));
             Assert.Equal(3L, await Scalar(source, "SELECT count(*) FROM sync_pages"));
+            Assert.Equal(RestSyncTests.Start.AddMinutes(4).UtcDateTime, await CoverageEnd(source));
+            Assert.Equal(3L, await Scalar(source, "SELECT count(*) FROM market_coverage_changes WHERE change_kind='RestSync'"));
         });
     }
 

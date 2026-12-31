@@ -12,8 +12,8 @@ unknown coverage, 1 for invalid input or operational failure, and 130 for cancel
 
 ## Coverage records
 
-V7 adds market_coverage and market_coverage_exceptions. Neither table is
-automatically populated. An operator must record a documented listing time,
+V7 adds market_coverage and market_coverage_exceptions. An operator must create
+the initial coverage and record a documented listing time,
 an exclusive documented-through boundary, optional exclusive delisting time
 and evidence identifying the source. Times must align with the series interval.
 Exceptions record documented non-trading periods with their own evidence.
@@ -22,6 +22,12 @@ after a recorded delisting are excluded. Between listing and the documented
 boundary, exceptions are excluded and all other intervals are expected.
 Beyond the documented boundary, coverage remains unknown unless delisting is
 recorded. Without a coverage record the entire range is unknown.
+
+From V11 onward, committed REST sync pages automatically extend an existing,
+connected documented-through boundary while preserving listing, delisting,
+evidence and exceptions. Missing expected candles remain findings. Manual
+coverage and exception edits and automatic extensions have a persistent audit
+history. See [REST synchronization](rest-sync.md#automatic-extension-of-documented-coverage-v11).
 
 ## Findings and limits
 
