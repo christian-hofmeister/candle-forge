@@ -1,6 +1,7 @@
 using CandleForge.Application.Contracts;
 using CandleForge.Application.Ports;
 using CandleForge.Application.Exceptions;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace CandleForge.Infrastructure.Adapters.PostgreSql;
@@ -8,7 +9,9 @@ namespace CandleForge.Infrastructure.Adapters.PostgreSql;
 public sealed class PostgresSyncProgressStore : ISyncProgressStore
 {
     private readonly PostgresConnectionAccess access;
-    internal PostgresSyncProgressStore(PostgresConnectionAccess access) => this.access = access;
+    private readonly ILogger logger;
+    internal PostgresSyncProgressStore(PostgresConnectionAccess access, ILogger logger) =>
+        (this.access, this.logger) = (access, logger);
 
     public async Task<SyncProgress> LoadAsync(ImportRequest market, DateTimeOffset? bootstrap, CancellationToken cancellationToken)
     {
@@ -61,7 +64,8 @@ public sealed class PostgresSyncProgressStore : ISyncProgressStore
                 origin,observed_at,response_sha256,candle_count,missing_intervals)
             VALUES($1,$2,$3,$4,60,$5,$6,$7,$8,$9,$10,$11)
             """, connection, transaction);
-        audit.Parameters.AddWithValue(Guid.NewGuid());
+        var pageId = Guid.NewGuid();
+        audit.Parameters.AddWithValue(pageId);
         audit.Parameters.AddWithValue(runId);
         audit.Parameters.AddWithValue(providerId);
         audit.Parameters.AddWithValue(page.Instrument);
@@ -86,8 +90,48 @@ public sealed class PostgresSyncProgressStore : ISyncProgressStore
         update.Parameters.AddWithValue(expected.Revision);
         if (await update.ExecuteNonQueryAsync(cancellationToken) != 1)
             throw new InvalidOperationException("Synchronization progress changed; reload under the series writer lease.");
+        var extension = await ExtendCoverageAsync(connection, transaction, providerId, page,
+            expected.Start, cursor, pageId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        if (extension is { } change)
+            logger.LogInformation("REST sync {RunId} extended expected coverage for {Provider} {Instrument} {IntervalSeconds}s from {PreviousBoundary} to {NewBoundary}; page {PageId}",
+                runId, page.Provider, page.Instrument, page.IntervalSeconds, change.Previous, change.Updated, pageId);
         return expected with { Cursor = cursor, Revision = expected.Revision + 1 };
     }
 
+    private static async Task<(DateTimeOffset Previous, DateTimeOffset Updated)?> ExtendCoverageAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, int providerId, ImportRequest page,
+        DateTimeOffset syncStart, DateTimeOffset cursor, Guid pageId, CancellationToken cancellationToken)
+    {
+        // The coverage row is operator-owned metadata. Lock it before calculating
+        // the extension so concurrent corrections cannot be overwritten by a stale read.
+        // A disconnected sync baseline cannot establish expectations for the intervening range.
+        await using var command = new NpgsqlCommand("""
+            WITH candidate AS (
+                SELECT provider_id, instrument, interval_seconds, documented_until AS previous_until,
+                    LEAST($4, COALESCE(delisted_at,$4)) AS next_until
+                FROM market_coverage
+                WHERE provider_id=$1 AND instrument=$2 AND interval_seconds=$3
+                    AND documented_until >= $5
+                    AND mod(extract(epoch FROM listed_at),$3)=0
+                    AND mod(extract(epoch FROM documented_until),$3)=0
+                    AND (delisted_at IS NULL OR mod(extract(epoch FROM delisted_at),$3)=0)
+                FOR UPDATE
+            )
+            UPDATE market_coverage m SET documented_until=c.next_until, last_sync_page_id=$6
+            FROM candidate c
+            WHERE m.provider_id=c.provider_id AND m.instrument=c.instrument AND m.interval_seconds=c.interval_seconds
+                AND c.next_until > m.documented_until
+            RETURNING c.previous_until, m.documented_until
+            """, connection, transaction);
+        command.Parameters.AddWithValue(providerId);
+        command.Parameters.AddWithValue(page.Instrument);
+        command.Parameters.AddWithValue(page.IntervalSeconds);
+        command.Parameters.AddWithValue(cursor);
+        command.Parameters.AddWithValue(syncStart);
+        command.Parameters.AddWithValue(pageId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken)
+            ? (reader.GetFieldValue<DateTimeOffset>(0), reader.GetFieldValue<DateTimeOffset>(1)) : null;
+    }
 }

@@ -1,6 +1,6 @@
 # Market data quality status
 
-Apply Flyway V10 before deploying the updated CLI. The status command reads the
+Apply Flyway through V11 before deploying the current CLI. The status command reads the
 database without updating candles, import progress, repair history or coverage.
 
 ```bash
@@ -50,7 +50,7 @@ failure (130 for cancellation). Unknown sync history is explicit in the report.
 
 Install the environment-specific status service and timer from
 `deploy/systemd/staging` or `deploy/systemd/production` after the updated binary
-and V10 are deployed. Both run at 03:30 UTC, after the repair schedule.
+and V11 are deployed. Both run at 03:30 UTC, after the repair schedule.
 
 ```bash
 sudo systemctl daemon-reload
