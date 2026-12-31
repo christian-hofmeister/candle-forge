@@ -91,7 +91,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException or InvalidDataException)
             {
-                throw new InvalidDataException($"Source '{source}', entry '{entry.FullName}', data record {offset}: {exception.Message}", exception);
+                throw ArchiveRecordDiagnostic.Create(source, entry.FullName, offset, exception);
             }
 
             if (offset < resumeSourceRow)
@@ -193,8 +193,13 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
         if ((openTime >= MicrosecondBoundary) != (unit == BinanceArchiveTimestampUnit.Microseconds))
             throw new InvalidDataException("Timestamp unit does not match the Spot archive date.");
         var precision = unit == BinanceArchiveTimestampUnit.Microseconds ? 10 : TimeSpan.TicksPerMillisecond;
-        if (openTime.Ticks % TimeSpan.TicksPerMinute != 0 || closeTime != openTime.AddMinutes(1).AddTicks(-precision))
-            throw new InvalidDataException("Invalid minute alignment or inclusive closing timestamp.");
+        if (openTime.Ticks % TimeSpan.TicksPerMinute != 0)
+            throw new InvalidDataException("Invalid minute alignment.");
+        var nextMinute = openTime.AddMinutes(1);
+        // Some historical Spot archives close exactly at the next minute boundary.
+        // Retain the source timestamp for duplicate comparison and keep the completion cutoff unchanged.
+        if (closeTime != nextMinute.AddTicks(-precision) && closeTime != nextMinute)
+            throw new InvalidDataException("Invalid closing timestamp.");
         var candle = new Candle(openTime, Number(fields[1]), Number(fields[2]), Number(fields[3]), Number(fields[4]), Number(fields[5]));
         var quoteVolume = Number(fields[7]);
         var trades = long.Parse(fields[8], NumberStyles.None, CultureInfo.InvariantCulture);
@@ -227,7 +232,7 @@ public sealed class BinanceArchiveParser : IArchiveCandleParser
             try { return await ReadCoreAsync(cancellationToken); }
             catch (Exception exception) when (exception is IOException or InvalidDataException)
             {
-                throw new InvalidDataException($"Source '{source}', entry '{entry.FullName}', data record {offset}: {exception.Message}", exception);
+                throw ArchiveRecordDiagnostic.Create(source, entry.FullName, offset, exception);
             }
         }
 
