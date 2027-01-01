@@ -20,7 +20,7 @@ See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
 
 - .NET 11 (stable), pinned by `global.json`; install the .NET 11 SDK to develop.
 - PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
-- Npgsql for parameterized SQL; Flyway CLI for versioned SQL migrations.
+- Npgsql 11 for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
 - Import and simulation need no Azure services or Coinbase credentials. Optional web
   sign-in uses a Microsoft Entra app registration.
@@ -219,8 +219,8 @@ string. Both must point to the same database and schema. Credentials belong in l
 environment variables or Jenkins credentials, never in committed configuration.
 
 The loopback Docker connection examples disable GSS session encryption because this setup
-uses password authentication without Kerberos. Npgsql 10 otherwise attempts GSS negotiation
-by default, which can fail with Windows credentials against the Linux container. This setting
+uses password authentication without Kerberos. Npgsql's default GSS mode is `Prefer`,
+which can fail with Windows credentials against the Linux container. This setting
 does not disable TLS; configure TLS separately if the database is accessed over a network.
 
 Then, from the repository root:
@@ -590,8 +590,11 @@ record, preserving duplicates and supporting changed parser batch sizes.
 
 Both Binance and Coinbase imports acquire a bounded PostgreSQL session-level lock
 per provider/instrument/interval. Writes use the owning session and cannot reopen
-after ownership loss. Use direct/session-affine PostgreSQL connections; Npgsql
-multiplexing and external transaction-mode poolers are unsupported.
+after ownership loss. Use direct/session-affine PostgreSQL connections. External
+transaction-mode poolers are unsupported. Npgsql 11 removed multiplexing; remove
+the connection-string options `Multiplexing` (even when false) and
+`Write Coalescing Buffer Threshold Bytes` before deploying the upgrade.
+See the [Npgsql 11 release notes](https://www.npgsql.org/doc/release-notes/11.0.html).
 
 Binance exit codes: `0` processed/unchanged without unresolved outcomes, `1` failure,
 `3` missing/unpublished archives or audited gaps, `4` lock wait timeout, `130` cancellation.

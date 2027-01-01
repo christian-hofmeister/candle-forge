@@ -6,7 +6,6 @@ using CandleForge.Application.Contracts;
 using CandleForge.Application.Ports;
 using CandleForge.Application.UseCases;
 using CandleForge.Infrastructure.Adapters.Binance;
-using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -156,14 +155,17 @@ public sealed class ArchiveImportTests
         Assert.Contains("ArgumentException", syntax.Error);
     }
 
-    [Fact]
-    public async Task WriterLockRejectsMultiplexingBeforeOpeningAConnection()
+    [Theory]
+    [InlineData("Multiplexing=true")]
+    [InlineData("Multiplexing=false")]
+    [InlineData("Write Coalescing Buffer Threshold Bytes=8192")]
+    public void DataSourceRejectsRemovedMultiplexingSettingsBeforeOpeningAConnection(string setting)
     {
-        await using var source = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Username=test;Password=test;Multiplexing=true;GSS Encryption Mode=Disable");
-        var writerLock = new PostgresMarketWriterLock(source, TimeProvider.System, Options.Create(new MarketWriterLockOptions()),
-            Options.Create(new ArchivePersistenceOptions()), NullLogger<PostgresMarketWriterLock>.Instance);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => writerLock.AcquireAsync(
-            new("BTCUSDT", 60, Start, Start.AddMinutes(1), MarketProviders.BinanceSpot), default));
+        // Npgsql 11 rejects the removed options while constructing the data source.
+        Assert.Throws<ArgumentException>(() =>
+        {
+            using var source = NpgsqlDataSource.Create($"Host=127.0.0.1;Port=1;Username=test;Password=test;{setting}");
+        });
     }
 
     private static async Task<(int Exit, string Output, string Error)> RunCli(params string[] arguments)

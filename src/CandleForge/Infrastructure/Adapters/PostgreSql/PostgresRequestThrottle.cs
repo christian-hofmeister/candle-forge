@@ -18,8 +18,6 @@ public sealed class PostgresRequestThrottle(NpgsqlDataSource source, TimeProvide
     {
         if (!settings.Value.IsValid() || !settings.Value.Policies.TryGetValue(policy, out var options) || cost <= 0 ||
             options.Windows.Values.Any(w => cost > w.Capacity)) throw new ArgumentException("Invalid throttle policy or request cost.");
-        if (new NpgsqlConnectionStringBuilder(source.ConnectionString).Multiplexing)
-            throw new InvalidOperationException("Shared throttle concurrency requires non-multiplexed sessions.");
         var scope = Hash($"candle-forge.throttle.v1\0{options.Provider}\0{options.Service}\0{options.Scope}");
         var fingerprint = Hash(JsonSerializer.Serialize(options));
         using var timeout = new CancellationTokenSource(options.MaxWait, time);

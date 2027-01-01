@@ -19,8 +19,6 @@ public sealed class PostgresMarketWriterLock(NpgsqlDataSource source, TimeProvid
 {
     public async Task<IMarketWriterLease> AcquireAsync(ImportRequest market, CancellationToken cancellationToken)
     {
-        if (new NpgsqlConnectionStringBuilder(source.ConnectionString).Multiplexing)
-            throw new InvalidOperationException("Writer locks require a non-multiplexed PostgreSQL session.");
         var options = settings.Value;
         if (!options.IsValid()) throw new ArgumentException("Invalid market writer lock settings.");
         using var timeout = new CancellationTokenSource(options.AcquireTimeout, timeProvider);

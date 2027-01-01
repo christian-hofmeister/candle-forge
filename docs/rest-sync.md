@@ -176,7 +176,8 @@ The coordination guarantee covers participating workers using the **same Postgre
 database/schema**, matching settings and scope. Nonparticipating clients, other
 schemas/databases or other programs on the same public IP are not automatically
 controlled. Pool sizing must allow the writer connection, active HTTP permits and
-ordinary database operations; multiplexing is rejected. All workers must deploy
+ordinary database operations. Npgsql 11 removed multiplexing; omit its former
+connection-string options. Session-affine connections remain required. All workers must deploy
 identical policy settings. A stored fingerprint rejects disagreement, including
 concurrency changes, before dispatch. To change a policy for an existing scope,
 stop all workers, preserve active cooldowns, and update the scope policy deliberately;
