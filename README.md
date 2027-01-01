@@ -71,6 +71,10 @@ For login/logout development without deploying a feature branch, follow the
 
 ## Continuous integration
 
+The [GitHub Actions workflow](docs/github-actions.md) validates pull requests and
+pushes to `develop` and `main` with backend builds, unit and PostgreSQL integration
+tests, Flyway migration validation, and frontend tests and builds.
+
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
 PostgreSQL integration tests, and archives a release package. See the guide for agent
 prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
