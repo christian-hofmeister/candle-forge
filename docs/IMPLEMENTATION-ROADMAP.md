@@ -107,6 +107,28 @@ within the existing backend boundaries.
 runs, configure and launch a simulation, follow its execution, and read its
 persisted result. Validate end-to-end authorization, recovery and reproducibility.
 
+## Deferred work and milestone alignment
+
+The four phases above cover the currently planned GitHub issues. The numbered
+long-term milestones are scope identifiers (see the [development roadmap](ROADMAP.md#12-development-roadmap));
+phase numbers describe delivery order. The [deferred development backlog](ROADMAP.md#deferred-development-backlog-by-milestone)
+owns requirements for later work packages. Schedule them explicitly when their
+prerequisites are satisfied; the following mapping does not reserve issue numbers.
+
+| Milestone | Work package | Dependencies / integration |
+| --- | --- | --- |
+| 9 | Validated candle aggregation | #56 before #59 (phase 3) |
+| 10 | Exchange WebSocket / additional provider evaluation | #63 stable; REST remains recovery path |
+| 11 | Indicators, execution realism, immutable execution ledger and EUR valuation | #56 and validated data; preserve current runs |
+| 12 | Parallel simulations and analytical storage evaluation | Resource limits, stable data and simulation contracts; reuse #91/#14 job foundation where applicable |
+| 13 | Portfolio comparisons, tax lots, reports, monthly archives, GoBD assessment and backup recovery | Milestone 11 ledger; existing reporting and scheduling/job foundations |
+| 14 | Statistical research, feature foundations | Milestones 9, 11, 13; milestone 12 analytics if justified |
+| 15 | Admin platform and report workflows | Phases 2 and 4; later reports/model UI use their respective backend contracts |
+| 17 | Predictive modeling and lifecycle | Milestones 9, 11, 13, 14; milestone 12 where needed |
+
+Milestone 16 (LLM integration) remains deferred under the long-term roadmap. Live
+browser progress is already part of #91 and does not depend on exchange WebSockets.
+
 ## Issue dependencies
 
 Solid arrows show required or planned technical prerequisites. Dashed arrows show

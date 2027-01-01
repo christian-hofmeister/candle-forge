@@ -483,7 +483,7 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Next Steps
 
-The [deferred roadmap backlog](ROADMAP.md#deferred-backlog--tax-aware-simulation-and-live-market-data) records German tax-aware simulation/reporting, immutable order and fill EUR conversion snapshots, [auditable trade-ledger, typed execution contracts, versioned valuation/rounding rules and tax documentation extensions](ROADMAP.md#auditable-trade-ledger-and-tax-documentation-milestones-11-and-13), [complete tax history, reconciliation and evidence](ROADMAP.md#complete-tax-history-reconciliation-and-evidence-milestones-11-and-13), and an evaluation of exchange WebSocket ingestion with REST recovery. The [library evaluation backlog](ROADMAP.md#deferred-backlog--library-evaluations-by-milestone) maps exchange adapters, indicators, analytical storage and machine learning candidates to their relevant milestones. Documentation only; no application changes or new tests. The current issue #63 delivery sequence remains in effect.
+The [deferred development backlog by milestone](ROADMAP.md#deferred-development-backlog-by-milestone) consolidates library evaluations, WebSockets, auditable execution and EUR valuation, tax reporting and archive/GoBD controls, statistical research and predictive modeling. The [implementation roadmap](IMPLEMENTATION-ROADMAP.md#deferred-work-and-milestone-alignment) maps these to delivery dependencies. Historical backlog and milestone status were reconciled with production and locally verified work. Documentation only; no application changes or new tests.
 
 The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHub
 issues by development phase, priority, dependencies and release checkpoints. It
