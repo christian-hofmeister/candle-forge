@@ -10,8 +10,9 @@ trading are outside the current scope.
 The next phase prioritizes reliable historical market data infrastructure, adding
 Binance Spot beside the existing Coinbase importer. Resumable monthly/daily archive
 imports, atomic checkpoints, completed-tail REST synchronization and shared writer
-and traffic protection are implemented. Persisted-history verification, repair and
-scheduling remain planned. Existing simulations, reports and web authentication are retained.
+and traffic protection are implemented alongside historical verification, repair,
+incremental status reporting and Linux scheduling. Existing simulations, reports
+and web authentication are retained.
 
 See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
 [prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
@@ -37,6 +38,8 @@ Application is organized into `Ports`, `UseCases`, `Contracts`, `Configuration` 
 `Adapters/Coinbase` and `Adapters/PostgreSql`, with namespaces matching those folders.
 Top-level types have matching file names, including `ArchiveImportOptions.cs`.
 See [source layout and dependency rules](docs/architecture.md).
+The [Architecture Decision Records](docs/decisions/README.md) document the design
+rationale, alternatives and consequences for the implemented system.
 
 The planned browser workflow and shared architecture are described in the
 [admin frontend plan](docs/admin-frontend.md). Authentication is implemented; business
