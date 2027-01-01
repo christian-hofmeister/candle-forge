@@ -1,0 +1,12 @@
+flowchart TB
+    P[(providers)] --> C[(candles)]
+    P --> I[Ingestion and recovery<br/>import_runs / sync_progress]
+    P --> Q[Coverage, repair and verification]
+    P --> S[Strategy simulations]
+    I -.->|Persist / repair| C
+    C -.->|Verify| Q
+    C -.->|Snapshot| S
+    T[REST throttle scopes and windows] -.-> I
+    T -.-> Q
+    classDef data fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    class P,C data

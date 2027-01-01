@@ -1,0 +1,11 @@
+flowchart TB
+    Verify[Verify requested UTC range] --> Expected[Load coverage and documented exceptions]
+    Expected --> Scan[Compare expected intervals with stored candles and provenance]
+    Scan --> Report[Report missing, invalid, unknown and excluded intervals]
+    Report --> Select[Repair workflow selects eligible bounded ranges]
+    Select --> REST[Fetch authentic Binance REST candles]
+    REST --> Check[Validate returned candles and inspect existing rows]
+    Check --> Tx[Commit permitted inserts or explicit invalid replacements and repair audit]
+    Check --> Unresolved[Keep unavailable intervals and valid conflicts visible]
+    Tx --> Reverify[Verify range after repair]
+    Unresolved --> Reverify

@@ -1,0 +1,24 @@
+flowchart TB
+    Dev[Developer] --> GitHub[GitHub repository]
+    GitHub -->|PR / branch checks| Actions[GitHub Actions<br/>Backend + frontend CI]
+    GitHub -->|develop or release tag| Jenkins[Jenkins multibranch pipeline]
+    Admin[Browser] --> Nginx
+    subgraph VPS[Linux VPS]
+        Agent[Jenkins agent<br/>Deploy artifacts and apply Flyway migrations]
+        Nginx[NGINX HTTPS]
+        Agent -->|develop| Stage[Staging<br/>React, API, CLI and systemd timers]
+        Agent -->|vX.Y.Z on main| Prod[Production<br/>React, API, CLI and systemd timers]
+        Nginx --> Stage
+        Nginx --> Prod
+        subgraph Docker[One PostgreSQL Docker container]
+            SDB[(candleforge_staging)]
+            PDB[(candleforge)]
+        end
+        Stage -->|CLI SQL| SDB
+        Prod -->|CLI SQL| PDB
+    end
+    Jenkins --> Agent
+    classDef staging fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef production fill:#ecfdf5,stroke:#047857,color:#064e3b
+    class Stage,SDB staging
+    class Prod,PDB production

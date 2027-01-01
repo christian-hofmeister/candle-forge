@@ -1,0 +1,13 @@
+flowchart TB
+    Browser[React admin] -->|HTTP| API[ASP.NET Core host<br/>Authentication, health, OpenAPI]
+    API -.->|Future business endpoints| UC
+    subgraph CLIProject["CandleForge .NET console project"]
+        Host[CLI host / composition root] --> UC[Application use cases]
+        Host --> Adapters[Infrastructure adapters]
+        UC --> Ports[Application ports]
+        UC --> Domain[Domain<br/>Candles and simulation rules]
+        Adapters -->|Implement| Ports
+        Adapters --> Domain
+    end
+    Adapters --> Binance[Binance / Coinbase HTTP]
+    Adapters --> Database[(PostgreSQL)]

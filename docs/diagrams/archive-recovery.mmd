@@ -1,0 +1,16 @@
+flowchart TB
+    Start[Plan monthly and daily archives] --> Download[Download and validate checksum]
+    Download --> Identity[Resolve immutable source identity]
+    Identity --> Work{Existing work for source and range?}
+    Work -->|Completed| Skip[Skip archive / revisit unresolved anomalies]
+    Work -->|New or interrupted| Resume[Read committed next source row]
+    Resume --> Parse[Stream from checkpoint]
+    Parse --> Page[Assemble bounded page and anomaly audit]
+    Page --> Tx[Transaction: candles, page audit, rejected records, checkpoint]
+    Tx --> More{More source records?}
+    More -->|Yes| Parse
+    More -->|No| Complete[Mark work completed]
+    Tx -.->|Interrupted or failed| Restart[Restart same archive range]
+    Restart --> Identity
+    Complete --> Recovery[Attempt pending anomaly repair]
+    Skip --> Recovery

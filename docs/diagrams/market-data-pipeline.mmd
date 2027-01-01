@@ -1,0 +1,21 @@
+flowchart TB
+    Archive[Binance monthly / daily ZIP] --> Download[Download + checksum]
+    Download --> Parse[Stream and validate records]
+    Parse --> Batch[Bounded pages]
+    Batch --> Commit[Atomic write + checkpoint]
+    Parse --> Reject[Rejected records and affected minutes]
+    REST[Binance REST] --> Sync[Completed-tail sync]
+    Sync --> Commit
+    Commit --> DB[(Provider-specific candles)]
+    Reject -->|Persist with checkpoint| Commit
+    Commit -->|Anomaly recovery| Repair[Bounded REST repair]
+    REST --> Repair
+    DB --> Verify[Verification + monthly facts]
+    Coverage[Coverage and documented exceptions] --> Verify
+    Verify -->|Missing intervals| Repair
+    Repair -->|Audited changes| DB
+    Verify --> Status[Quality / status reports]
+    Lock[Shared per-series writer protection] -.-> Commit
+    Lock -.-> Repair
+    Throttle[Shared REST throttle] -.-> Sync
+    Throttle -.-> Repair
