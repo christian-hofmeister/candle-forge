@@ -308,6 +308,172 @@ before enabling incremental synchronization or unattended jobs. See the
 [prioritized Binance backlog](binance-backlog.md) for small tasks, dependencies and
 acceptance criteria. No Binance task is marked implemented merely by appearing there.
 
+## Deferred backlog – tax-aware simulation and live market data
+
+Evaluate after the current historical market data infrastructure phase.
+
+### German tax-aware simulation and reporting
+
+- Evaluate optional after-tax returns for simulated private crypto disposals in Germany, including realized gains, eligible losses, acquisition costs, fees, holding periods and EUR conversion.
+- Under [section 23(3) EStG](https://www.gesetze-im-internet.de/estg/__23.html), the annual exemption threshold is EUR 1,000 across qualifying private disposals. At exactly EUR 1,000 or above, the entire qualifying annual gain is generally taxable. Account for external qualifying gains and losses and the one-year holding-period rule for typical privately held spot crypto.
+- Persist an immutable EUR conversion snapshot for every order and each execution fill, including partial fills. Store `EurConversionRate` as a decimal number of EUR per unit of quote currency (for example USDT), the currency pair, effective UTC timestamp, rate source and valuation method. Record executed amounts and fee currency valuations in EUR using the applicable execution-time rates.
+- Resolve historical rates as of the relevant order or execution timestamp without using future data. Preserve original rates and EUR values when source prices change, report missing rates explicitly, and retain append-only correction records with provenance if required. Test partial fills at different rates, EUR-quoted orders (rate 1), USDT/EUR deviations, rounding and reproducibility. Validate German tax valuation and documentation requirements before implementation.
+- Version assumptions by jurisdiction and tax year, validate applicable rules before implementation, and test threshold and holding-period boundaries. Report pre-tax and estimated after-tax performance with explicit assumptions.
+
+### Auditable trade ledger and tax documentation (milestones 11 and 13)
+
+The V3 simulation schema already persists provider and instrument through the run,
+run and decision identifiers, strategy version and configuration, execution assumptions,
+order status and reason, execution UTC time, side, numeric price, quantity and fee.
+Completed runs are finalized atomically and cannot be finalized again through the
+simulation store. The existing trade report matches entry/exit lots using FIFO,
+including partial exits and proportional fee allocation. Its FIFO scope is one
+simulation run, and the current fill key permits one execution per order.
+
+Evaluate the following extensions while preserving existing run snapshots and reports.
+
+- **Trade identity and scope:** assign an immutable internal execution ID, retain order
+  and decision links, and support multiple fills per order with stable execution
+  ordering. Explicitly identify simulation/paper mode, provider, market type, base
+  asset, quote asset and fee asset. If real executions are separately authorized in
+  the future, retain exchange order/trade IDs and account context. Verify each
+  provider's ID uniqueness scope (including market and account where applicable)
+  and enforce it for idempotent imports. Simulated IDs remain internal and run-scoped.
+- **Amounts:** retain exact execution quantity, price, gross quote amount, fee amount
+  and fee currency, including fees charged in a third asset. Persist the separate
+  `QuoteToEurRate` and `FeeToEurRate` snapshots, gross EUR value and fee EUR value,
+  with valuation timestamps, source and method. Reconcile amounts to the original
+  quote and fee assets and document precision and rounding. Missing rates or amounts
+  must remain explicit rather than defaulting to zero or one.
+- **Domain contract and valuation rules:** evaluate an immutable `TradeLedgerEntry`
+  record with required fields for new executions, typed `TradeSide` and `MarketType`
+  values, and an explicitly required execution mode to avoid classifying a simulation
+  as a real trade by default. Validate enum values, UTC execution timestamps, positive
+  quantities/prices/rates and nonnegative fees at the boundary. Centralize decimal
+  calculations: `TotalQuoteAmount = Quantity * Price`, `GrossValueEur =
+  TotalQuoteAmount * QuoteToEurRate`, and `FeeValueEur = FeeAmount * FeeToEurRate`.
+  Evaluate rounding EUR values to four decimal places with `MidpointRounding.AwayFromZero`
+  as a candidate reporting policy, retaining full-precision values and versioning the
+  chosen calculation/rounding policy to avoid cumulative discrepancies. For qualifying
+  spot disposals, evaluate `NetTaxRelevantEur` as gross EUR plus applicable acquisition
+  fees on buys and gross EUR minus applicable disposal fees on sells. Keep the
+  existing fee allocation logic and ensure fees in other assets and rebates are
+  accounted for without double counting. Test both sides, zero fees, midpoint rounding,
+  partial fills and aggregation before/after rounding. Evaluate German tax
+  classification for spot and derivatives under the applicable tax-year rules,
+  including sections 23 and 20 EStG where relevant, with product-specific treatment
+  before calculating taxes.
+- **Audit trail:** retain immutable execution facts and original valuation evidence,
+  recorded-at UTC time, source record reference and optional integrity hash. Make
+  corrections through linked append-only records, preserve provenance and distinguish
+  original from corrected figures. Prevent duplicate writes and test replay and
+  interrupted persistence. Keep existing historical data intact; identify unavailable
+  legacy fields without inventing exchange IDs, rates or currencies.
+- **Cost basis and reports:** extend the FIFO lot model for EUR acquisition costs,
+  disposal proceeds, fee allocations, holding periods, realized gain/loss and open
+  balances. Evaluate supported identification methods and tax-year-specific rules,
+  including crypto-to-crypto exchanges, fee-asset disposals, transfers between
+  accounts/wallets, and relevant external activity. Record stable lot matches and
+  tax-rule versions; evaluate indexes by portfolio/account, asset, UTC time and
+  execution ID. Keep independent simulations isolated from one another.
+- **Export and validation:** provide a reproducible annual EUR transaction and lot
+  report with source references, realized results, fees, valuation gaps and correction
+  history. Evaluate CSV export, retention, reconciliation against source records and
+  applicable German tax documentation requirements before implementation. Distinguish
+  SPOT and FUTURES for future tax classification; leveraged or real-money trading
+  requires its own explicitly authorized feature.
+
+Acceptance criteria include deterministic tax-lot matching across partial fills and
+exits, same-timestamp fills, fee currencies, repeat imports, missing rates, year
+boundaries and legacy runs. Confirm the ledger reconciles to the underlying execution
+and portfolio records and that reports reproduce from preserved valuation snapshots.
+
+### Complete tax history, reconciliation and evidence (milestones 11 and 13)
+
+Use the [BMF guidance of 6 March 2025 on crypto-assets](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2025-03-06-einzelfragen-kryptowerte.html)
+(particularly paragraphs 43, 58, 61–62, 87–102) as a reference for the evaluation.
+Recheck the law, guidance and effective dates for each supported tax year before
+implementation, including the status of the [2026 draft crypto tax reform](https://www.bundesfinanzministerium.de/Content/DE/Gesetzestexte/Gesetze_Gesetzesvorhaben/Abteilungen/Abteilung_IV/21_Legislaturperiode/2026-09-30-Reform-Besteuerung-Kryptowerte-PV/0-Gesetz.html).
+Maintain effective-dated tax profiles and distinguish private and business holdings.
+Actual tax reporting requires authorized actual transaction records; simulation
+reports remain hypothetical and use independent portfolios.
+
+- **Complete asset movements:** evaluate a ledger of asset movements covering both
+  legs of swaps (including stablecoin disposals), fiat deposits and withdrawals,
+  internal transfers, network fees and third-asset fee movements. Preserve original
+  acquisition date and cost basis across matched own-wallet transfers. For imported
+  historical portfolios, retain original opening lots and their evidence; distinguish
+  unknown basis/date from genuine zero-cost acquisitions. Record source/destination
+  account or wallet, network, token contract and transaction hash where applicable.
+  Allow explicit classification of staking/lending rewards, airdrops, forks, gifts,
+  mining, cashback and other non-trade events if supported later; flag unsupported
+  events so a tax report cannot silently omit them.
+- **Wallet-level inventory and method history:** evaluate wallet/account and asset
+  identity as the lot-matching scope, individual identification and permitted FIFO
+  or average-cost methods under the applicable rules. Record the selected method,
+  effective dates and evidence supporting any permitted change. Preserve acquisition
+  lots from earlier calendar years, residual units, original EUR basis and holding
+  periods. Reconcile opening balance + inflows - outflows = closing balance per
+  asset/account against source statements, including fees. Flag unmatched transfers,
+  missing opening lots, unexplained balances and duplicate cross-source events.
+- **Valuation and calendar:** document source pair, exchange/market, observation time,
+  publication precision, source artifact and any intermediate conversion rates (e.g.
+  USDT/USD and USD/EUR) for each valuation. Define a consistent rate-source and fallback
+  hierarchy, distinguish observed from estimated rates, and preserve the original
+  rate evidence. Evaluate permitted daily-rate valuation versus execution-time pricing
+  for tax reporting independently of simulation look-ahead constraints. Keep UTC
+  instants and define the applicable tax calendar/time zone, including year-end and
+  holding-period calculations across leap years and daylight-saving transitions.
+- **Annual tax report completeness:** record tax-year and taxpayer/portfolio scope,
+  report generation UTC timestamp, rule/method version, dataset revision, opening and
+  closing holdings, realized gains/losses by applicable income category and holding
+  period, separately reported tax-exempt disposals, eligible loss carryovers and
+  external gains/losses. Keep unrealized values separate and document excluded or
+  unsupported events. Evaluate estimated tax using explicit personal assumptions
+  and distinguish hypothetical model results from actual reporting. Support versioned
+  annual report closing, late-arriving records and amended reports with a traceable
+  difference to the previous report.
+- **Evidence package and controls:** retain source exchange statements/exports or
+  authorized read-only transaction responses, original file hashes, import batch
+  timestamps and coverage, stable mappings to normalized entries and lot matches,
+  manual correction actor/time/reason and rate evidence. Provide machine-readable
+  CSV/JSON and human-readable summaries with calculations traceable back to individual
+  records. Evaluate applicable retention and access controls, secure backups and
+  restoration, and versioned exports with manifest/hash. Do not retain credentials
+  or private keys in evidence artifacts. Identify incomplete evidence or unresolved
+  reconciliation findings prominently before an annual report is finalized.
+
+Acceptance criteria: reconcile asset inventories and annual totals across exchanges,
+wallet transfers, zero-cost versus unknown opening lots, third-asset fees, stablecoin
+swaps, year boundaries, unsupported events and duplicated source imports. Reproduce
+an historical report from its exact dataset, method, rates and tax-rule version;
+verify that later corrections generate an attributable revised report.
+
+### Exchange WebSocket market data
+
+- Evaluate Binance Spot closed-kline streams for near-real-time ingestion. Compare latency, REST request savings, completeness and operational reliability against scheduled REST synchronization on the target VPS.
+- Handle reconnects, heartbeats, subscription limits, duplicate/out-of-order updates and incomplete candles. Recover missed intervals through REST backfill and retain archive imports, checkpoints, verification and repair.
+- Review the [Binance Spot WebSocket documentation](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md) and measure recovery after disconnects and extended downtime before adopting streaming.
+- Browser-side live job progress is already planned through SignalR in issue #91.
+
+## Deferred backlog – library evaluations by milestone
+
+Evaluate the following candidates when their corresponding milestones are scheduled.
+Each evaluation should check current framework compatibility, licensing, maintenance,
+security, API suitability, measured performance and integration cost. Document significant
+adoption decisions through the ADR process.
+
+| Milestone | Candidates | Evaluation criteria |
+| --- | --- | --- |
+| 10 – Additional market data providers (and WebSocket ingestion) | CryptoExchange.Net, Binance.Net, Kraken.Net | Compare typed REST and streaming adapters with existing clients. Test provider limits, reconnects, closed candles, gap recovery and provenance. Preserve archive-import support and isolate exchange dependencies in Infrastructure. |
+| 11 – Backtesting extensions | Skender.Stock.Indicators (Stock Indicators for .NET) | Compare indicator coverage, correctness and runtime against representative OHLCV fixtures. Validate warm-up periods, gaps, decimal precision and absence of look-ahead bias. Version indicator behavior for reproducible simulations. |
+| 12–14 – Parallel simulations, reports and statistical research | DuckDB.NET | Benchmark analytical queries and bulk loading of large candle and trade datasets against PostgreSQL. Consider reproducible read-only analysis of exported Parquet data and measure export overhead and memory usage. |
+| 12–14 – Data access and analytical performance | TimescaleDB, SQLite | Evaluate TimescaleDB partitioning, compression and continuous aggregates if PostgreSQL benchmarks identify a bottleneck. Assess SQLite only for portable offline datasets where there is a concrete benefit. Compare migration, operational and concurrency costs. PostgreSQL remains the primary database. |
+| 17 – Machine learning experiments | ML.NET (Microsoft.ML), LightGBM (including Microsoft.ML.LightGbm) | Compare classification and regression on historical features. Use chronological splits, walk-forward validation and out-of-sample results. Measure leakage, reproducibility, training resources and profitability after simulated costs. |
+
+Use a small, representative proof of concept and record the results before introducing a
+production dependency. Prioritize existing data integrity and recovery work.
+
 ## 13. Instructions for Codex
 
 Review the existing repository, architecture, README, AGENTS.md, and implementation before proposing changes.
