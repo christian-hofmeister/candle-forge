@@ -10,6 +10,56 @@ See [ADR001 – Hexagonal architecture](decisions/ADR001-hexagonal-architecture.
 and the [architecture decision index](decisions/README.md) for the rationale
 and consequences of the architectural choices.
 
+## System context
+
+![System context](diagrams/system-context.svg)
+
+[Mermaid source](diagrams/system-context.mmd)
+
+The CLI operates the market-data and simulation workflows. React and the API
+provide the current web authentication foundation, with market-data business
+endpoints planned for later development.
+
+## Application architecture
+
+![Application layers and dependency direction](diagrams/application-architecture.svg)
+
+[Mermaid source](diagrams/application-architecture.mmd)
+
+Solid arrows describe current dependencies or calls. The dashed API arrow marks
+the planned application integration. Domain, Application and Infrastructure
+are namespaces within the console project. See also the [database schema](database-schema.md).
+
+## Market data pipeline
+
+![Historical archive import, REST sync, verification and repair](diagrams/market-data-pipeline.svg)
+
+[Mermaid source](diagrams/market-data-pipeline.mmd)
+
+Archive rejections and affected intervals are committed with processing progress.
+Automatic anomaly recovery and the scheduled repair workflow both use the same
+bounded repair use case. Verification reports findings and the repair workflow
+selects eligible intervals. See [archive import](archive-import.md), [REST sync](rest-sync.md),
+[historical repair](historical-repair.md) and [ADR007](decisions/ADR007-verification-coverage-and-repair.md).
+
+For individual archive recovery, synchronization, repair and incremental verification
+flows, see the [detailed market data workflows](architecture/workflows.md).
+
+## Deployment architecture
+
+![Deployment architecture for staging and production](diagrams/deployment-architecture.svg)
+
+[Mermaid source](diagrams/deployment-architecture.mmd)
+
+GitHub Actions runs CI. Jenkins deploys develop to staging and eligible release
+tags on main to production. Each environment has separate deployment artifacts,
+service configuration, credentials and database. PostgreSQL runs in one Docker
+container on the VPS. See [Jenkins deployment](jenkins.md), [Linux scheduling](linux-market-data.md)
+and [ADR008](decisions/ADR008-ci-cd-and-environment-separation.md).
+
+All diagrams are editable Mermaid sources with generated SVGs. Follow the
+[diagram rendering guide](diagrams/README.md) to regenerate them.
+
 ## Source layout
 
 ```text

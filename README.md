@@ -5,6 +5,13 @@ and runs reproducible, long-only strategy simulations against stored candles. Th
 learning project. A React admin foundation is available; business screens and real-money
 trading are outside the current scope.
 
+## System overview
+
+![Candle Forge system context](docs/diagrams/system-context.svg)
+
+Explore the [application architecture](docs/architecture.md), [database schema](docs/database-schema.md),
+[market data pipeline](docs/architecture.md#market-data-pipeline) and [deployment architecture](docs/architecture.md#deployment-architecture).
+
 ## Current development direction
 
 The next phase prioritizes reliable historical market data infrastructure, adding
@@ -93,6 +100,8 @@ PostgreSQL integration tests, and archives a release package. See the guide for 
 prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
 `develop` deploys the web application to staging; version tags on `main` deploy to
 production. See the guide for the required VPS services, permissions and HTTPS setup.
+
+![Staging and production deployment architecture](docs/diagrams/deployment-architecture.svg)
 
 ## Strategy simulations
 

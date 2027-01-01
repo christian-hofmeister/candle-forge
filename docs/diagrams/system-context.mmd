@@ -1,0 +1,12 @@
+flowchart LR
+    Operator[Operator / researcher] <-->|CLI commands and reports| CLI[.NET market-data CLI]
+    Operator -->|HTTPS| Web[React admin + ASP.NET Core API]
+    Web <-->|OpenID Connect| Entra[Microsoft Entra ID]
+    Scheduler[Linux systemd timers] --> CLI
+    CLI -->|ZIP archives and REST| Binance[Binance Spot]
+    CLI -->|Historical REST candles| Coinbase[Coinbase]
+    CLI <-->|Npgsql / SQL| DB[(PostgreSQL 19)]
+    classDef actor fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef external fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class Operator,Scheduler actor
+    class Binance,Coinbase,Entra external

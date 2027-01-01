@@ -1,0 +1,12 @@
+flowchart TB
+    Change[INSERT / UPDATE / DELETE / TRUNCATE candles] --> Trigger[Statement trigger identifies touched UTC months]
+    Trigger --> Invalidate[Increment revisions and clear cached facts]
+    Status[Full or incremental status request] --> Split[Split requested range into UTC months]
+    Split --> Check{Incremental request with reusable month facts?}
+    Check -->|Yes| Reuse[Reuse compact facts]
+    Check -->|No / current scope changes| Read[Scan requested month]
+    Invalidate -.-> Check
+    Read --> Save[Save facts with revision protection]
+    Reuse --> Aggregate[Combine facts and current coverage / provenance]
+    Save --> Aggregate
+    Aggregate --> Report[Status report and verification progress]

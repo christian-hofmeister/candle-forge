@@ -1,0 +1,68 @@
+erDiagram
+    strategy_versions ||..o{ strategy_configurations : configures
+    strategy_configurations ||..o{ simulation_runs : executes
+    providers ||..o{ simulation_runs : identifies
+    simulation_runs ||--o{ simulation_candles : snapshots
+    simulation_runs ||--o{ simulation_decisions : records
+    simulation_decisions ||--o| simulation_orders : produces
+    simulation_orders ||--o| simulation_fills : executes
+    simulation_runs ||--o{ simulation_equity : tracks
+    simulation_runs ||--o| simulation_results : summarizes
+    strategy_versions {
+        integer id PK
+        text code
+        text version
+    }
+    strategy_configurations {
+        uuid id PK
+        integer strategy_version_id FK
+        jsonb parameters
+    }
+    simulation_runs {
+        uuid id PK
+        uuid configuration_id FK
+        integer provider_id FK
+        text instrument
+        integer interval_seconds
+        text engine_version
+        text data_hash
+        text status
+    }
+    simulation_candles {
+        uuid run_id PK, FK
+        timestamptz open_time PK
+        numeric open
+        numeric high
+        numeric low
+        numeric close
+        numeric volume
+    }
+    simulation_decisions {
+        uuid run_id PK, FK
+        integer sequence PK
+        text action
+        text reason
+    }
+    simulation_orders {
+        uuid run_id PK, FK
+        integer decision_sequence PK, FK
+        text status
+    }
+    simulation_fills {
+        uuid run_id PK, FK
+        integer decision_sequence PK, FK
+        numeric price
+        numeric quantity
+        numeric fee
+    }
+    simulation_equity {
+        uuid run_id PK, FK
+        timestamptz time PK
+        numeric equity
+    }
+    simulation_results {
+        uuid run_id PK, FK
+        numeric final_equity
+        numeric return_percent
+        numeric max_drawdown_percent
+    }

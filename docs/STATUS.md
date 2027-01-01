@@ -28,6 +28,15 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Completed
 
+- Issue #69: documented [system and application architecture](architecture.md),
+  [detailed market data workflows](architecture/workflows.md), deployment and [database schema](database-schema.md) with editable
+  Mermaid diagrams and generated SVGs. The schema diagrams follow Flyway V1–V12,
+  and the README links to the overview and technical details. See the
+  [diagram rendering guide](diagrams/README.md) for regeneration. All 13 SVGs
+  were generated with Mermaid CLI 11.12.0, all 30 application tables are represented
+  by the ER diagrams, all 32 declared foreign-key relationships match, and Markdown
+  links were checked. Documentation-only change. GitHub rendering after push is pending.
+
 - Issue #71: documented [branch flow and releases](git-flow.md), [pull requests](git-pr.md),
   and extended the [Dependabot workflow](git-dependabot.md). Added a GitHub PR
   template, README navigation and redirects from the copied guidance. Verified
@@ -448,6 +457,6 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.
-2. Create the architecture and database diagrams linking to the ADRs.
+2. Add README screenshots showcasing the implemented user interface.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.

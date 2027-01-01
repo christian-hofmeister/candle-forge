@@ -1,0 +1,15 @@
+flowchart TB
+    Start[Timer or manual sync] --> Lease[Acquire per-series writer lease]
+    Lease --> Cursor[Read persisted cursor or bootstrap baseline]
+    Cursor --> Cutoff[Determine completed-minute cutoff and overlap]
+    Cutoff --> Needed{REST work needed?}
+    Needed -->|Yes| Page[Request bounded REST page through shared throttle]
+    Needed -->|No| Done
+    Page --> Validate[Validate and normalize observations]
+    Validate --> Commit[Atomic candle write, page audit, cursor advance and eligible coverage extension]
+    Commit --> More{More completed intervals?}
+    More -->|Yes| Page
+    More -->|No| Done[Record sync outcome and release lease]
+    Page -.->|Operational failure| Failed[Record outcome and release lease]
+    Commit -.->|Transaction failure| Failed
+    Failed -->|Later invocation| Start

@@ -1,0 +1,43 @@
+erDiagram
+    direction LR
+    providers ||..o{ repair_runs : identifies
+    repair_runs ||--o{ repair_changes : audits
+    providers ||--o{ archive_anomaly_intervals : identifies
+    providers ||..o{ archive_anomaly_attempts : identifies
+    repair_runs o|..o{ archive_anomaly_intervals : repair
+    repair_runs o|..o{ archive_anomaly_attempts : repair
+    import_sources ||--o{ archive_rejections : source
+    import_runs ||..o{ archive_rejections : run
+    repair_runs {
+        uuid id PK
+        integer provider_id FK
+        timestamptz start_time
+        timestamptz end_time
+    }
+    repair_changes {
+        uuid run_id PK, FK
+        timestamptz open_time PK
+        text action
+        jsonb before_values
+        jsonb after_values
+    }
+    archive_anomaly_intervals {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz open_time PK
+        uuid repair_run_id FK
+        text status
+    }
+    archive_anomaly_attempts {
+        uuid id PK
+        integer provider_id FK
+        uuid repair_run_id FK
+        text outcome
+    }
+    archive_rejections {
+        uuid source_id PK, FK
+        bigint source_row PK
+        uuid run_id FK
+        text reason
+    }

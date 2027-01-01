@@ -1,0 +1,48 @@
+erDiagram
+    direction LR
+    providers ||--o{ market_coverage : identifies
+    market_coverage ||--o{ market_coverage_exceptions : documents
+    sync_pages o|..o{ market_coverage : extends
+    providers ||..o{ market_coverage_changes : audits
+    sync_pages o|..o| market_coverage_changes : extension
+    providers ||--o{ market_verification_months : identifies
+    providers ||--o{ market_verification_progress : identifies
+    market_coverage {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz listed_at
+        timestamptz documented_until
+        uuid last_sync_page_id FK
+    }
+    market_coverage_exceptions {
+        integer provider_id PK, FK
+        text instrument PK, FK
+        integer interval_seconds PK, FK
+        timestamptz start_time PK
+        timestamptz end_time
+        text evidence
+    }
+    market_coverage_changes {
+        bigint id PK
+        integer provider_id FK
+        uuid sync_page_id FK, UK
+        text change_kind
+        jsonb previous_values
+        jsonb new_values
+    }
+    market_verification_months {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz month_start PK
+        bigint revision
+        jsonb facts
+    }
+    market_verification_progress {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        text mode PK
+        timestamptz verified_at
+    }

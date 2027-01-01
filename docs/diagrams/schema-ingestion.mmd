@@ -1,0 +1,77 @@
+erDiagram
+    direction LR
+    providers ||--o{ candles : identifies
+    providers ||..o{ import_runs : identifies
+    import_sources o|..o{ import_runs : provenance
+    import_runs ||--o{ import_pages : records
+    import_runs ||--o| import_work : checkpoints
+    providers ||--o{ sync_progress : identifies
+    providers ||..o{ sync_pages : identifies
+    throttle_scopes ||--o{ throttle_windows : owns
+    providers {
+        integer id PK
+        text code UK
+    }
+    candles {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz open_time PK
+        numeric open
+        numeric high
+        numeric low
+        numeric close
+        numeric volume
+    }
+    import_sources {
+        uuid id PK
+        text origin
+        text content_sha256
+    }
+    import_runs {
+        uuid id PK
+        integer provider_id FK
+        uuid source_id FK
+        text instrument
+        integer interval_seconds
+    }
+    import_pages {
+        uuid run_id PK, FK
+        timestamptz start_time PK
+        bigint source_row_start
+        bigint source_row_end
+    }
+    import_work {
+        uuid run_id PK, FK
+        text state
+        bigint next_source_row
+        bigint revision
+    }
+    sync_progress {
+        integer provider_id PK, FK
+        text instrument PK
+        integer interval_seconds PK
+        timestamptz cursor_time
+    }
+    sync_pages {
+        uuid id PK
+        uuid run_id
+        integer provider_id FK
+        timestamptz start_time
+        timestamptz end_time
+    }
+    sync_attempts {
+        uuid id PK
+        text provider
+        text instrument
+        text outcome
+    }
+    throttle_scopes {
+        text scope PK
+        timestamptz next_at
+    }
+    throttle_windows {
+        text scope PK, FK
+        integer seconds PK
+        bigint used
+    }
