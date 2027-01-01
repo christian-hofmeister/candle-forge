@@ -19,9 +19,18 @@ B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
 The latest schema is V12, adding compact incremental verification facts and
-execution progress. V11 automatic coverage extension is verified on both environments.
+execution progress. V11 automatic coverage extension and V12 incremental
+verification are verified on both environments. The operator deployed V12 in
+production release v0.2.5. GitHub Actions CI is the current infrastructure task.
 
 ## Completed
+
+- Issue #66: GitHub Actions CI validates PRs targeting `develop` and `main`,
+  pushes to these branches, and manual dispatch. The Backend and Frontend jobs use
+  repository SDK versions, dependency caches, shared Jenkins test scripts,
+  disposable PostgreSQL and Flyway validation. TRX reports are retained for 14
+  days. No deployment configuration or credentials are bound to GitHub jobs.
+  See [GitHub Actions CI and required status checks](github-actions.md).
 
 - Issue #62: bounded monthly candle scans use the existing series identity index.
   Status reuses compact, revision-checked candle facts, with transactional
@@ -29,7 +38,11 @@ execution progress. V11 automatic coverage extension is verified on both environ
   anomaly and provenance facts are reevaluated in every snapshot. Explicit
   verification forces a fresh scan. V12 adds only two small metadata tables with
   primary keys, no new candle index or historical data rewrite. See
-  [verification performance](verification-performance.md).
+  [verification performance](verification-performance.md). Production v0.2.5
+  measured a full status report at 14.093 seconds and an incremental status report
+  at 3.226 seconds (previous full report: 984 seconds). Verification storage
+  occupied 120 KiB. The operator confirmed 318 missing, zero invalid and zero
+  provenance conflicts. Staging invalidation and reuse were also confirmed.
 
 - Issue #67: extend existing, connected market coverage on every committed REST
   page, capped by delisting and the completed cutoff. Preserve listing, evidence
@@ -173,7 +186,9 @@ execution progress. V11 automatic coverage extension is verified on both environ
   [Linux scheduling](linux-market-data.md). Observe the scheduled daily runs.
 - V11 live deployment and automatic coverage extension were verified by the operator
   on staging and production v0.2.3. Production retained 28 exceptions (8,309 minutes).
-  V12 deployment and production performance verification are pending.
+  V12 deployment and performance verification succeeded on production v0.2.5.
+- GitHub Actions workflow runs and required branch checks must be verified in GitHub
+  after publishing the feature branch.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -257,6 +272,17 @@ execution progress. V11 automatic coverage extension is verified on both environ
 
 ## Build and Test Status
 
+- Issue #66 (2027-01-01): actionlint 1.7.12 validated `ci.yml`; all referenced
+  GitHub action versions were reachable and the exact Flyway Linux archive
+  installed and ran successfully on Ubuntu 24.04. Local Release solution build
+  passed without warnings/errors. All 351 unit/adapter tests, 54 PostgreSQL
+  integration tests and 14 frontend tests passed without skips; both backend TRX
+  selections passed the original Python validator. Flyway V12 migrate/validate
+  succeeded on disposable PostgreSQL 19.0, and all 11 mocked deployment-script
+  scenarios, npm locked install and TypeScript/Vite build passed. The test
+  database container was removed. The first GitHub-hosted workflow run and
+  repository branch protection configuration remain to be verified after push.
+
 - Issue #62 (2027-01-01): Release build passed with zero warnings/errors.
   All 351 unit/adapter tests and 54 PostgreSQL integration tests passed (nine
   focused tests and 45 regressions), with no skips. Flyway V12 migrate/validate
@@ -337,9 +363,8 @@ execution progress. V11 automatic coverage extension is verified on both environ
 
 ## Next Steps
 
-1. Deploy V12 and the updated CLI via Jenkins to staging. Verify cold and incremental
-   status results, execution metadata and cache invalidation during REST sync.
-2. Release to production and compare full/incremental report times and metadata
-   relation sizes against the production baseline.
+1. Verify the GitHub Actions jobs on the feature PR and configure the required
+   status checks for `develop` and `main`.
+2. Introduce Dependabot configuration and dependency review documentation.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.

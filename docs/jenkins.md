@@ -1,5 +1,9 @@
 # Jenkins CI
 
+GitHub Actions also validates changes using the shared integration and deployment
+test scripts. See [GitHub Actions CI](github-actions.md) for workflow triggers,
+test reports and required pull request checks.
+
 The root `Jenkinsfile` builds and tests every discovered branch or pull request and
 archives a framework-dependent console release package. After successful verification,
 `develop` deploys the API, frontend and market-data CLI to staging. Release tags matching `vMAJOR.MINOR.PATCH`
