@@ -34,6 +34,9 @@ continues to build release artifacts and deploy `develop` to staging and version
 tags on `main` to production using its separate credentials. GitHub Actions runs
 verification only, including for pull requests from forks.
 
+Dependabot pull requests follow the same checks. See the
+[dependency review workflow](git-dependabot.md).
+
 ## Required status checks
 
 1. Enable GitHub Actions in the repository settings if necessary.

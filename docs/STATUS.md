@@ -21,16 +21,26 @@ task order and acceptance criteria are in the [Binance backlog](binance-backlog.
 The latest schema is V12, adding compact incremental verification facts and
 execution progress. V11 automatic coverage extension and V12 incremental
 verification are verified on both environments. The operator deployed V12 in
-production release v0.2.5. GitHub Actions CI is the current infrastructure task.
+production release v0.2.5. The operator confirmed successful GitHub-hosted
+Backend and Frontend jobs. Dependabot is the current infrastructure task.
 
 ## Completed
+
+- Issue #67: Dependabot configuration covers all five NuGet projects, the admin
+  npm manifest and GitHub Actions. Weekly routine updates target `develop` with
+  bounded PR limits and minor/patch groups for .NET, data storage, testing,
+  code coverage, frontend and Actions dependencies. Major
+  updates remain individually reviewable. Dependabot alerts and security updates
+  were enabled and verified through the GitHub API. The repository default
+  branch is `develop`. See [dependency maintenance](git-dependabot.md).
 
 - Issue #66: GitHub Actions CI validates PRs targeting `develop` and `main`,
   pushes to these branches, and manual dispatch. The Backend and Frontend jobs use
   repository SDK versions, dependency caches, shared Jenkins test scripts,
   disposable PostgreSQL and Flyway validation. TRX reports are retained for 14
   days. No deployment configuration or credentials are bound to GitHub jobs.
-  See [GitHub Actions CI and required status checks](github-actions.md).
+  The operator confirmed that both hosted jobs passed. See
+  [GitHub Actions CI and required status checks](github-actions.md).
 
 - Issue #62: bounded monthly candle scans use the existing series identity index.
   Status reuses compact, revision-checked candle facts, with transactional
@@ -44,7 +54,7 @@ production release v0.2.5. GitHub Actions CI is the current infrastructure task.
   occupied 120 KiB. The operator confirmed 318 missing, zero invalid and zero
   provenance conflicts. Staging invalidation and reuse were also confirmed.
 
-- Issue #67: extend existing, connected market coverage on every committed REST
+- Automatic market coverage extension: extend existing, connected market coverage on every committed REST
   page, capped by delisting and the completed cutoff. Preserve listing, evidence
   and exceptions; expected missing intervals remain visible. Coverage, candles,
   page provenance and cursor commit atomically under the series writer lease.
@@ -187,8 +197,8 @@ production release v0.2.5. GitHub Actions CI is the current infrastructure task.
 - V11 live deployment and automatic coverage extension were verified by the operator
   on staging and production v0.2.3. Production retained 28 exceptions (8,309 minutes).
   V12 deployment and performance verification succeeded on production v0.2.5.
-- GitHub Actions workflow runs and required branch checks must be verified in GitHub
-  after publishing the feature branch.
+- Required GitHub branch checks still need confirmation. Dependabot version update
+  jobs and resulting PRs require the configuration on the default branch.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -272,6 +282,13 @@ production release v0.2.5. GitHub Actions CI is the current infrastructure task.
 
 ## Build and Test Status
 
+- Issue #67 (2027-01-01): Dependabot v2 configuration passed SchemaStore JSON
+  schema validation and was checked against all five project directories in
+  `CandleForge.slnx`, the npm manifest/lockfile and existing CI triggers. GitHub
+  API confirmed enabled vulnerability alerts (HTTP 204) and security updates
+  (`enabled=true`, `paused=false`). No dependency manifest or runtime code
+  changed. Version update job execution and generated PR CI remain pending merge.
+
 - Issue #66 (2027-01-01): actionlint 1.7.12 validated `ci.yml`; all referenced
   GitHub action versions were reachable and the exact Flyway Linux archive
   installed and ran successfully on Ubuntu 24.04. Local Release solution build
@@ -280,8 +297,8 @@ production release v0.2.5. GitHub Actions CI is the current infrastructure task.
   selections passed the original Python validator. Flyway V12 migrate/validate
   succeeded on disposable PostgreSQL 19.0, and all 11 mocked deployment-script
   scenarios, npm locked install and TypeScript/Vite build passed. The test
-  database container was removed. The first GitHub-hosted workflow run and
-  repository branch protection configuration remain to be verified after push.
+  database container was removed. The operator confirmed both hosted workflow
+  jobs passed. Repository branch protection configuration remains to be verified.
 
 - Issue #62 (2027-01-01): Release build passed with zero warnings/errors.
   All 351 unit/adapter tests and 54 PostgreSQL integration tests passed (nine
@@ -363,8 +380,8 @@ production release v0.2.5. GitHub Actions CI is the current infrastructure task.
 
 ## Next Steps
 
-1. Verify the GitHub Actions jobs on the feature PR and configure the required
-   status checks for `develop` and `main`.
-2. Introduce Dependabot configuration and dependency review documentation.
+1. Verify Dependabot update jobs and the first generated dependency PRs after
+   merging the configuration to `develop`. Confirm required branch checks.
+2. Document the Git development and release workflow, then introduce ADRs.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.

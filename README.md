@@ -75,6 +75,9 @@ The [GitHub Actions workflow](docs/github-actions.md) validates pull requests an
 pushes to `develop` and `main` with backend builds, unit and PostgreSQL integration
 tests, Flyway migration validation, and frontend tests and builds.
 
+[Dependabot](docs/git-dependabot.md) proposes weekly NuGet, npm and GitHub Actions
+dependency updates for `develop` and raises security update pull requests.
+
 The [Jenkins pipeline](docs/jenkins.md) builds the application, runs unit and isolated
 PostgreSQL integration tests, and archives a release package. See the guide for agent
 prerequisites, Multibranch Pipeline setup, and verification. After successful checks,
