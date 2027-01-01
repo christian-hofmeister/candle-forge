@@ -18,5 +18,7 @@ public interface IVerificationSnapshot : IAsyncDisposable
     IReadOnlyList<VerificationProvenance> Provenance { get; }
     ArchiveAnomalySummary ArchiveAnomalies => ArchiveAnomalySummary.Empty;
     Task<IReadOnlyList<VerificationRow>> ReadPageAsync(DateTimeOffset start, int limit, CancellationToken cancellationToken);
+    Task<VerificationExecution?> CompleteAsync(DateTimeOffset verifiedAt, CancellationToken cancellationToken) =>
+        Task.FromResult<VerificationExecution?>(null);
 }
 
