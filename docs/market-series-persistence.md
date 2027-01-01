@@ -2,7 +2,7 @@
 
 Issue #63 introduces a small PostgreSQL registry and latest-maintenance-state
 model using EF Core, while the existing data-intensive market adapters retain
-Npgsql. This document describes the persistence foundation. Step 2 adds [CLI registration and onboarding](market-series-onboarding.md). Scheduled orchestration and VPS timer cutover are subsequent implementation steps.
+Npgsql. This document describes the persistence foundation. Step 2 adds [CLI registration and onboarding](market-series-onboarding.md). Step 3 adds [scheduled maintenance orchestration](market-series-maintenance.md). The operation adapters, batch CLI and VPS timer cutover are subsequent steps.
 
 ## Packages and configuration
 
@@ -41,8 +41,7 @@ or automatic schema changes at startup. Existing single-series import, sync, ver
   advance revision and `updated_at`. No-op writes preserve both. The EF revision
   mapping detects concurrent configuration changes. The accepted historical baseline
   cannot be rewritten or readiness cleared by a routine update.
-- `market_series_maintenance`: one row per series and operation, created on first
-  dispatch in the subsequent scheduler step. Stores attempt ID, timing, outcome,
+- `market_series_maintenance`: one row per series and operation, created on first dispatch by the operation scheduler. Stores attempt ID, timing, outcome,
   scope, exit code, bounded error/result metadata and last clean completion. Its
   attempt ID is mapped as a concurrency token to guard subsequent completion writes.
   Maintenance state grows by series and operation rather than by number of candles.

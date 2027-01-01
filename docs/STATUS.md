@@ -28,6 +28,13 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Completed
 
+- Issue #63, step 3 (scheduler foundation): implemented sequential fair operation
+  selection, database-scoped advisory leases, heartbeat ownership, short fenced EF
+  metadata transactions, durable outcomes, bounded dispatch/child/cleanup budgets
+  and cancellation/failure isolation. See [market series maintenance](market-series-maintenance.md).
+  Release build passed with zero warnings/errors. Fresh Flyway V13 migrate and validate passed. All twelve focused scheduler tests passed, including concurrent operations, process interruption and session loss. All 429 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed.
+  The actual operation adapters, batch CLI and timer cutover remain pending.
+
 - Issue #63, step 2 (CLI/onboarding): added series registration, listing, show,
   configuration, explicit archive/REST onboarding, verification-based activation
   and disabling. Existing coverage and progress are preserved on adoption. See [series onboarding](market-series-onboarding.md). Release build passed with zero warnings/errors. Fresh Flyway V13 migrate/validate and all six new tests passed, including CLI execution, archive interruption and resume, REST checkpoint reuse, activation and acknowledgement policies. All 417 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed. Centralized scheduling and timer cutover remain pending.
@@ -480,11 +487,11 @@ The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHu
 issues by development phase, priority, dependencies and release checkpoints. It
 records the proposed delivery sequence, with issue #63 as the current next task.
 
-Issue #63 steps 1 and 2 are implemented and locally verified. See the [series registry and maintenance
+Issue #63 steps 1–3 are implemented and locally verified. See the [series registry and maintenance
 plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
 use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
-and rollback. Next implement the operation lease, persistent maintenance outcomes and bounded scheduler orchestration.
+and rollback. Next implement the existing market operation adapters and the four batch CLI commands in step 4.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.

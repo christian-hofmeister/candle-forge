@@ -77,6 +77,10 @@ try
     builder.Services.AddScoped<OnboardMarketSeries>();
     builder.Services.AddScoped<SeriesCli>();
     builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddOptions<MarketMaintenanceOptions>().Bind(builder.Configuration.GetSection("Maintenance"))
+        .Validate(options => options.IsValid(), "Invalid market maintenance budgets or operation lease settings.");
+    builder.Services.AddSingleton<IMarketMaintenanceOperationLock, PostgresMarketMaintenanceLock>();
+    builder.Services.AddTransient<RunMarketMaintenance>();
     builder.Services.AddOptions<RestSyncOptions>().Bind(builder.Configuration.GetSection("RestSync"))
         .Validate(options => options.IsValid(), "Invalid RestSync settings.").ValidateOnStart();
     builder.Services.AddOptions<ThrottleOptions>().Bind(builder.Configuration.GetSection("Throttle"))

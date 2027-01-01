@@ -9,10 +9,22 @@ using Npgsql;
 
 try
 {
-    if (args.Length != 1 || args[0] is not ("hold-writer-lock" or "hold-throttle")) return 2;
+    if (args.Length != 1 || args[0] is not ("hold-writer-lock" or "hold-throttle" or "hold-maintenance-lock")) return 2;
     var configuration = Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE");
     if (string.IsNullOrWhiteSpace(configuration)) return 2;
     await using var source = NpgsqlDataSource.Create(configuration);
+    if (args[0] == "hold-maintenance-lock")
+    {
+        var operationLock = new PostgresMarketMaintenanceLock(source, TimeProvider.System,
+            Options.Create(new MarketMaintenanceOptions()), NullLogger<PostgresMarketMaintenanceLock>.Instance);
+        await using var maintenanceLease = await operationLock.TryAcquireAsync(MaintenanceOperation.Sync, default);
+        if (maintenanceLease is null) return 2;
+        var claim = await maintenanceLease.Store.TryClaimAsync(new("BTCUSDT"), Guid.NewGuid(), DateTimeOffset.UtcNow, default);
+        if (claim is null) return 2;
+        Console.WriteLine("READY");
+        await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
+        return 0;
+    }
     if (args[0] == "hold-throttle")
     {
         IRequestThrottle throttle = new PostgresRequestThrottle(source, TimeProvider.System,

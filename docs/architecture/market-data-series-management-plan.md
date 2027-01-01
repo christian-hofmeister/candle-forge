@@ -1,6 +1,6 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | In progress (steps 1–2 implemented and locally verified)<br>
+**Status** | In progress (steps 1–3 locally verified)<br>
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
@@ -136,8 +136,7 @@ unnecessary for the current issue. Measure table/index size during integration.
   if concurrency is enabled. Never run multiple operations on one context.
 - Close any EF transaction and reader before invoking existing import/sync/repair/
   verification use cases. Do not hold a context transaction across network I/O,
-  a writer lease or another context's transaction. Keep operation lock connection
-  independent from EF contexts and series writer sessions.
+  a writer lease or another context's transaction. The operation lease owns its connection independently of registry scopes and writer sessions. Short metadata contexts borrow that same locked connection to fence recovery, claim and completion.
 - Check provider row first and safely handle unique-constraint races. Use the same
   configuration/connection pool where compatible. A short metadata transaction
   records an attempt before dispatch and finishes it afterward. The existing
@@ -238,6 +237,10 @@ no cursor. Staging chooses its actual managed baseline from existing local
 history/cursor with operator confirmation, even when the listing date is earlier.
 
 ## 5. Scheduled execution and fairness
+
+See [implemented scheduler orchestration](../market-series-maintenance.md) for
+step 3, including the lease-owned metadata session, outcome persistence, budgets
+and cancellation. Operation adapters and CLI integration follow in step 4.
 
 One invocation handles one operation. Select Ready + enabled + operation-enabled
 series from the target database. A missing persisted initialization row on a
@@ -419,7 +422,7 @@ service success and cursor progress. Test rollback on staging before production.
 | --- | --- | --- |
 | 1 (complete) | V13 migration + stable EF Core package compatibility + scoped registry infrastructure | Fresh Flyway migrate/validate and populated V12 upgrade passed. Four focused registry integration tests and 411 total .NET tests passed. |
 | 2 (complete) | Registry CLI, lifecycle and readiness/onboarding | Six focused CLI/PostgreSQL tests passed, existing BTCUSDT adoption preserved data and checkpoints, onboarding resumed safely, invalid activation and missing evidence rejected. All 417 .NET regressions passed. |
-| 3 | Operation lease/progress persistence and sequential scheduler | Fair ordering, budgets, failure isolation, cancellation, stale Running recovery, optimistic updates and separate worker scopes |
+| 3 (complete) | Operation lease/progress persistence and sequential scheduler | Twelve focused scheduler tests passed, including concurrent operations, fair ordering, budgets, failure isolation, cancellation, interrupted recovery and fenced metadata updates. All 429 .NET regressions passed. |
 | 4 | `sync-all`, `verify-all`, `repair-all`, `status-all` | Existing use cases invoked with correct scopes/exit classes; two-series tests; no data-intensive EF tracking or changed single commands |
 | 5 | Configuration, units, deployment docs and release integration | Existing CI and deployment tests; verify units; rollback and staging two-series manual/automatic verification |
 | 6 | ADR acceptance and final documentation | Update schema/architecture diagrams as needed, README, scheduling guide, backlog and STATUS with actual results |

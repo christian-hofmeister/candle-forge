@@ -42,6 +42,11 @@ unresolved intervals remain visible, with explicit acceptance required for
 activation when applicable. Single-series commands remain available for manual
 operation and recovery.
 
+The maintenance lease owns a dedicated PostgreSQL session. Short-lived EF Core
+metadata contexts borrow that open session without owning it, fencing recovery,
+claim and completion against lease loss. They are disposed before each child
+operation, whose existing writer connection remains separate.
+
 ## Alternatives
 
 - Continue creating per-symbol systemd instances. This keeps individual OS units
@@ -70,6 +75,7 @@ operation and recovery.
 - [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63)
 - [Implementation plan](../architecture/market-data-series-management-plan.md)
 - [V13 and EF Core persistence foundation](../market-series-persistence.md)
+- [Central maintenance orchestration](../market-series-maintenance.md)
 - [ADR001 – Hexagonal architecture](ADR001-hexagonal-architecture.md)
 - [ADR002 – PostgreSQL and Flyway](ADR002-postgresql-and-flyway.md)
 - [ADR005 – Atomic and resumable imports](ADR005-atomic-resumable-imports.md)
