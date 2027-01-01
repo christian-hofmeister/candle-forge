@@ -24,7 +24,7 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
             transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
             await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
                 await readOnly.ExecuteNonQueryAsync(cancellationToken);
-            var snapshot = new Snapshot(connection, transaction, market);
+            var snapshot = new Snapshot(dataSource, connection, transaction, market, status);
             var metadata = status ? await snapshot.ReadStatusAsync(completedCutoff, cancellationToken) : new MarketStatusMetadata(null, null, null, null, null, null, null, null, null);
             if (automaticScope)
             {
@@ -49,9 +49,11 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
         }
     }
 
-    private sealed class Snapshot(NpgsqlConnection connection, NpgsqlTransaction transaction, ImportRequest market)
+    private sealed class Snapshot(NpgsqlDataSource dataSource, NpgsqlConnection connection,
+        NpgsqlTransaction transaction, ImportRequest market, bool reuse)
         : IVerificationSnapshot
     {
+        private PostgresVerificationMonthReader? monthReader;
         public MarketCoverage? Coverage { get; private set; }
         public bool UniqueIdentityEnforced { get; private set; }
         public long ProvenanceConflicts { get; private set; }
@@ -112,6 +114,12 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
 
         public async Task InitializeAsync(CancellationToken cancellationToken)
         {
+            await using (var provider = new NpgsqlCommand("SELECT id FROM providers WHERE code=$1", connection, transaction))
+            {
+                provider.Parameters.AddWithValue(market.Provider);
+                if (await provider.ExecuteScalarAsync(cancellationToken) is int providerId)
+                    monthReader = new(dataSource, connection, transaction, market, providerId, reuse);
+            }
             ArchiveAnomalies = await PostgresArchiveAnomalySummary.ReadAsync(connection, transaction, market, cancellationToken);
             await using (var command = Command("""
                 SELECT listed_at, delisted_at, documented_until, evidence FROM market_coverage
@@ -193,28 +201,11 @@ public sealed class PostgresVerificationReader(NpgsqlDataSource dataSource) : IV
             }
         }
 
-        public async Task<IReadOnlyList<VerificationRow>> ReadPageAsync(DateTimeOffset start, int limit, CancellationToken cancellationToken)
-        {
-            await using var command = Command("""
-                SELECT open_time, count(*), bool_and(
-                    open::text NOT IN ('NaN','Infinity','-Infinity') AND high::text NOT IN ('NaN','Infinity','-Infinity')
-                    AND low::text NOT IN ('NaN','Infinity','-Infinity') AND close::text NOT IN ('NaN','Infinity','-Infinity')
-                    AND volume::text NOT IN ('NaN','Infinity','-Infinity') AND low > 0 AND high >= low
-                    AND open BETWEEN low AND high AND close BETWEEN low AND high AND volume >= 0)
-                FROM candles c JOIN providers p ON p.id = c.provider_id
-                WHERE p.code = $1 AND c.instrument = $2 AND c.interval_seconds = $3
-                  AND open_time >= $4 AND open_time < $5
-                GROUP BY open_time ORDER BY open_time LIMIT $6
-                """);
-            command.Parameters.AddWithValue(start);
-            command.Parameters.AddWithValue(market.End);
-            command.Parameters.AddWithValue(limit);
-            var result = new List<VerificationRow>();
-            await using var rows = await command.ExecuteReaderAsync(cancellationToken);
-            while (await rows.ReadAsync(cancellationToken))
-                result.Add(new(rows.GetFieldValue<DateTimeOffset>(0), rows.GetInt64(1), rows.GetBoolean(2)));
-            return result;
-        }
+        public Task<IReadOnlyList<VerificationRow>> ReadPageAsync(DateTimeOffset start, int limit, CancellationToken cancellationToken) =>
+            monthReader?.ReadPageAsync(start, limit, cancellationToken) ?? Task.FromResult<IReadOnlyList<VerificationRow>>([]);
+
+        public async Task<VerificationExecution?> CompleteAsync(DateTimeOffset verifiedAt, CancellationToken cancellationToken) =>
+            monthReader is null ? null : await monthReader.CompleteAsync(verifiedAt, cancellationToken);
 
         public async ValueTask DisposeAsync()
         {
