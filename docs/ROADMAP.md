@@ -279,6 +279,9 @@ Keep local execution fully supported and minimize operational costs.
 
 ## 12. Development Roadmap
 
+See the [implementation roadmap](IMPLEMENTATION-ROADMAP.md) for the current
+GitHub issue delivery phases, priorities and dependencies.
+
 | Priority | Milestone | Existing baseline and remaining scope |
 | --- | --- | --- |
 | 1 | PostgreSQL data model | V1–V4 and provider-aware contracts exist, including source provenance/recovery storage |

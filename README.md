@@ -75,7 +75,8 @@ and traffic protection are implemented alongside historical verification, repair
 incremental status reporting and Linux scheduling. Existing simulations, reports
 and web authentication are retained.
 
-See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
+See the [roadmap](docs/ROADMAP.md), [implementation roadmap](docs/IMPLEMENTATION-ROADMAP.md),
+[current status](docs/STATUS.md) and
 [prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
 
 ## Stack and structure

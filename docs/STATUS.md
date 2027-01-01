@@ -465,6 +465,16 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Next Steps
 
+The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHub
+issues by development phase, priority, dependencies and release checkpoints. It
+records the proposed delivery sequence, with issue #63 as the current next task.
+
+Issue #63 is prepared for implementation. See the [series registry and maintenance
+plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
+The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
+use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
+and rollback. Implementation and verification remain pending.
+
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.
 2. Implement simulation handling of trading interruptions and unresolved gaps
