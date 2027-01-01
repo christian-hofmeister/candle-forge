@@ -146,7 +146,9 @@ server-side session lock; in-flight transactions on a lost backend cannot contin
 on a replacement connection. Connection loss during idle HTTP work may be detected
 only at the next database operation, but cannot lead to unprotected database writes.
 
-Npgsql multiplexing is rejected before connecting. Use a direct PostgreSQL connection
+Npgsql 11 removed multiplexing and rejects its former connection-string options
+at data source initialization. Remove `Multiplexing` and
+`Write Coalescing Buffer Threshold Bytes` from older configuration. Use a direct PostgreSQL connection
 or session-affine pooling; external transaction-mode poolers such as PgBouncer in
 transaction mode are unsupported. Idle-session/server timeout settings must account
 for a potentially long import. Acquisition uses a bounded cancellable poll, not a

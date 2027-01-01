@@ -22,9 +22,19 @@ The latest schema is V12, adding compact incremental verification facts and
 execution progress. V11 automatic coverage extension and V12 incremental
 verification are verified on both environments. The operator deployed V12 in
 production release v0.2.5. The operator confirmed successful GitHub-hosted
-Backend and Frontend jobs. Dependabot is the current infrastructure task.
+Backend and Frontend jobs. Dependabot is active; the Npgsql 11 compatibility
+upgrade is the current dependency maintenance task.
 
 ## Completed
+
+- Npgsql 11 upgrade (replaces the package-only Dependabot PR #80): the driver
+  removed multiplexing, so both obsolete connection-string builder checks were
+  removed. The data source itself rejects the retired connection-string options
+  before connecting. Session-affine writer locks, HTTP throttle slots, transaction
+  boundaries and external pooler restrictions retain their existing behavior.
+  Regression tests cover `Multiplexing=true`, `Multiplexing=false` and the former
+  coalescing threshold option. No database migration is required. See the
+  [Npgsql 11 release notes](https://www.npgsql.org/doc/release-notes/11.0.html).
 
 - Issue #67: Dependabot configuration covers all five NuGet projects, the admin
   npm manifest and GitHub Actions. Weekly routine updates target `develop` with
@@ -32,7 +42,9 @@ Backend and Frontend jobs. Dependabot is the current infrastructure task.
   code coverage, frontend and Actions dependencies. Major
   updates remain individually reviewable. Dependabot alerts and security updates
   were enabled and verified through the GitHub API. The repository default
-  branch is `develop`. See [dependency maintenance](git-dependabot.md).
+  branch is `develop`. The operator confirmed generated grouped and separate
+  major-version PRs after merging the configuration. See
+  [dependency maintenance](git-dependabot.md).
 
 - Issue #66: GitHub Actions CI validates PRs targeting `develop` and `main`,
   pushes to these branches, and manual dispatch. The Backend and Frontend jobs use
@@ -198,7 +210,8 @@ Backend and Frontend jobs. Dependabot is the current infrastructure task.
   on staging and production v0.2.3. Production retained 28 exceptions (8,309 minutes).
   V12 deployment and performance verification succeeded on production v0.2.5.
 - Required GitHub branch checks still need confirmation. Dependabot version update
-  jobs and resulting PRs require the configuration on the default branch.
+  PRs and their CI runs have been observed. Npgsql's major update requires the
+  compatibility changes in the upgrade branch before merging.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -235,8 +248,8 @@ Backend and Frontend jobs. Dependabot is the current infrastructure task.
   pages; B05 derives consecutive ranges/missing counts and B06 replays exact offsets.
 - B06 uses the same physical session for the advisory lock and protected transactions.
   Broken/disposed leases never reopen; normal release unlocks and uncertain release
-  evicts the session. Npgsql multiplexing and external transaction-mode poolers are
-  unsupported. Archive, Coinbase, REST sync and repair participate; repair must
+  evicts the session. Npgsql 11 provides non-multiplexed connections; external
+  transaction-mode poolers are unsupported. Archive, Coinbase, REST sync and repair participate; repair must
   use the lease-bound stores too. Processing completion is not verified coverage.
 - REST progress is a processed time cursor, separate from immutable archive offsets
   and verified coverage. Request observations preserve unresolved intervals. Bootstrap
@@ -281,6 +294,16 @@ Backend and Frontend jobs. Dependabot is the current infrastructure task.
   application/database rollback.
 
 ## Build and Test Status
+
+- Npgsql 11.0.0 upgrade (2027-01-01): Release build passed with zero warnings
+  and errors; all 353 unit/adapter tests passed on the upgrade branch. A separate
+  temporary checkout of `origin/develop` with the upgrade changes, including
+  the merged Microsoft.Bcl.Cryptography 11.0.1 update, passed a Release build,
+  all 353 unit/adapter tests and all 54 PostgreSQL integration tests without skips.
+  This includes writer lease ownership, recovery, cancellation, contention and
+  shared throttling. Flyway V12 migrate/validate succeeded on disposable
+  PostgreSQL 19.0. The test container and temporary checkout were removed.
+  Hosted CI and staging verification remain pending for the upgrade PR.
 
 - Issue #67 (2027-01-01): Dependabot v2 configuration passed SchemaStore JSON
   schema validation and was checked against all five project directories in
@@ -380,8 +403,8 @@ Backend and Frontend jobs. Dependabot is the current infrastructure task.
 
 ## Next Steps
 
-1. Verify Dependabot update jobs and the first generated dependency PRs after
-   merging the configuration to `develop`. Confirm required branch checks.
+1. Verify Npgsql 11 on the upgrade PR and staging before the next release.
+   Remove retired connection-string options in deployed environments if present.
 2. Document the Git development and release workflow, then introduce ADRs.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.
