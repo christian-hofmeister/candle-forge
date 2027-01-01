@@ -6,6 +6,10 @@ the external capabilities they need. Infrastructure implements those capabilitie
 The console and ASP.NET Core hosts own configuration, dependency injection and
 entry points. React uses the HTTP boundary.
 
+See [ADR001 – Hexagonal architecture](decisions/ADR001-hexagonal-architecture.md)
+and the [architecture decision index](decisions/README.md) for the rationale
+and consequences of the architectural choices.
+
 ## Source layout
 
 ```text

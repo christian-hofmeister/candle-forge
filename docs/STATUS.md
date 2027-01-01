@@ -23,10 +23,18 @@ execution progress. V11 automatic coverage extension and V12 incremental
 verification are verified on both environments. The operator deployed V12 in
 production release v0.2.5. The operator confirmed successful GitHub-hosted
 Backend and Frontend jobs. Dependabot is active, and Npgsql 11 was merged into
-`develop` and verified on staging. The current dependency maintenance task is
-the Node.js 26 LTS toolchain upgrade.
+`develop` and verified on staging. The Node.js 26 LTS toolchain was also merged
+and verified on staging. Architecture Decision Records are the current
+documentation task.
 
 ## Completed
+
+- Issue #68: nine accepted architecture decision records document the existing
+  architecture, persistence, provider identity, candle resolution, import
+  recovery, concurrency, market quality, deployment and incremental verification
+  decisions. An index and reusable template establish the review and supersession
+  process. AGENTS.md records the ongoing ADR requirement. README and the architecture guide link to the
+  [decision records](decisions/README.md).
 
 - Node.js 26 toolchain upgrade (supersedes the types-only Dependabot PR #76):
   Node.js 26.15.1 LTS, bundled npm 11.21.3 and @types/node 26.6.12. The frontend
@@ -35,8 +43,9 @@ the Node.js 26 LTS toolchain upgrade.
   explicitly enforces engines during the locked install. Stable native TypeScript
   stripping replaces the experimental test flag. A toolchain regression test
   ensures the Node runtime, engine range and type-definition major agree.
-  No React or Vite version changes were needed. The Jenkins agent requires the
-  new Node runtime and libatomic before building the branch. See
+  No React or Vite version changes were needed. The operator confirmed Node 26
+  and npm 11.21.3 on the Jenkins agent, successful hosted CI, staging login/logout
+  and a clean browser console. See
   [admin development](admin-development.md) and [Jenkins prerequisites](jenkins.md).
 
 - Npgsql 11 upgrade (replaces the package-only Dependabot PR #80): the driver
@@ -309,6 +318,11 @@ the Node.js 26 LTS toolchain upgrade.
 
 ## Build and Test Status
 
+- Issue #68 (2027-01-01): verified all nine sequential accepted ADRs, their
+  required sections, index coverage and 100 relative links in the ADRs, README
+  and architecture guide. `git diff --check` passed. Documentation-only change,
+  with no application, test or database migration changes.
+
 - Node.js 26 (2027-01-01): Windows nvm installed 26.15.1 alongside the previous
   Node 24 installation. The lockfile was regenerated with bundled npm 11.21.3;
   only @types/node, its undici-types dependency, and root engine metadata changed.
@@ -316,7 +330,8 @@ the Node.js 26 LTS toolchain upgrade.
   build passed on both Windows and Ubuntu 24.04 (official Node binary checksum
   verified; Ubuntu's libatomic1 package was provided temporarily for testing).
   Actionlint validated the updated workflow. Hosted CI and Jenkins agent runtime
-  provisioning remain pending; backend application code was unaffected.
+  provisioning subsequently succeeded, as did staging browser authentication.
+  Backend application code was unaffected.
 
 - Npgsql 11.0.0 upgrade (2027-01-01): Release build passed with zero warnings
   and errors; all 353 unit/adapter tests passed on the upgrade branch. A separate
@@ -426,9 +441,9 @@ the Node.js 26 LTS toolchain upgrade.
 
 ## Next Steps
 
-1. Provision Node.js 26.15.1 and npm 11.21.3 plus libatomic on the Jenkins agent,
-   verify hosted CI and staging frontend behavior, and close the superseded types PR.
-   Include the verified Npgsql 11 upgrade in the next production release.
-2. Document the Git development and release workflow, then introduce ADRs.
+1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
+   production release.
+2. Document the Git development and release workflow and create the architecture
+   and database diagrams linking to the ADRs.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.

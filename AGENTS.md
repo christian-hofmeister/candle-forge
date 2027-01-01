@@ -69,6 +69,9 @@ for every development task that changes the project state.
 
 Use a lightweight hexagonal architecture with clear dependency direction.
 
+Record significant architectural decisions using the [ADR process](docs/decisions/README.md).
+Keep the decision index current and link a superseded decision to its replacement.
+
 - Domain contains market concepts, value objects, and strategy rules. Keep it independent of hosting, persistence, and provider SDKs.
 - Application contains use cases, orchestration, and ports for external dependencies.
 - Infrastructure implements persistence, market data clients, and other external integrations.
