@@ -1,10 +1,10 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | In progress (step 1 implemented and locally verified)<br>
+**Status** | In progress (steps 1–2 implemented and locally verified)<br>
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
-V13 and the EF Core metadata foundation are implemented. The remaining commands, options, unit names and orchestration transitions below describe proposed contracts.
+V13, the EF Core metadata foundation and the series CLI/onboarding lifecycle are implemented. The scheduled batch commands, timer units and remaining orchestration transitions describe proposed contracts.
 The existing CLI, schema and deployed timers remain operational until delivery.
 See [ADR010 (proposed)](../decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 
@@ -148,6 +148,9 @@ unnecessary for the current issue. Measure table/index size during integration.
   until an actual API feature needs them.
 
 ## 4. CLI and onboarding contract
+
+See the [series onboarding guide](../market-series-onboarding.md) for implemented
+command syntax, lifecycle and quality criteria.
 
 The familiar symbol-only shorthand defaults to `binance-spot` and `60`. The
 contract should support explicit identity options. Proposed examples (syntax
@@ -415,7 +418,7 @@ service success and cursor progress. Test rollback on staging before production.
 | Step | Deliverable | Gate |
 | --- | --- | --- |
 | 1 (complete) | V13 migration + stable EF Core package compatibility + scoped registry infrastructure | Fresh Flyway migrate/validate and populated V12 upgrade passed. Four focused registry integration tests and 411 total .NET tests passed. |
-| 2 | Registry CLI, lifecycle and readiness/onboarding | Unit tests, existing BTCUSDT adoption without checkpoint/history changes; new pair resumes safely; invalid activation and evidence rejected |
+| 2 (complete) | Registry CLI, lifecycle and readiness/onboarding | Six focused CLI/PostgreSQL tests passed, existing BTCUSDT adoption preserved data and checkpoints, onboarding resumed safely, invalid activation and missing evidence rejected. All 417 .NET regressions passed. |
 | 3 | Operation lease/progress persistence and sequential scheduler | Fair ordering, budgets, failure isolation, cancellation, stale Running recovery, optimistic updates and separate worker scopes |
 | 4 | `sync-all`, `verify-all`, `repair-all`, `status-all` | Existing use cases invoked with correct scopes/exit classes; two-series tests; no data-intensive EF tracking or changed single commands |
 | 5 | Configuration, units, deployment docs and release integration | Existing CI and deployment tests; verify units; rollback and staging two-series manual/automatic verification |

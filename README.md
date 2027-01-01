@@ -66,6 +66,14 @@ are planned in the [admin frontend roadmap](docs/admin-frontend.md).
 | --- | --- |
 | [![Signed-out React workspace with Microsoft sign-in and a responding API](docs/images/dashboard-user.png)](docs/images/dashboard-user.png) | [![Signed-in React workspace showing administrator access granted and API liveness](docs/images/dashboard-admin.png)](docs/images/dashboard-admin.png) |
 
+## Market data series management
+
+Flyway V13 introduces a PostgreSQL-backed Binance Spot series registry. The CLI
+supports registration, configuration, archive/REST onboarding, verification-based
+activation and disabling. See the [series onboarding guide](docs/market-series-onboarding.md)
+for existing-history adoption and safe initialization of new pairs. Centralized
+maintenance timers are the next implementation phase.
+
 ## Current development direction
 
 The next phase prioritizes reliable historical market data infrastructure, adding

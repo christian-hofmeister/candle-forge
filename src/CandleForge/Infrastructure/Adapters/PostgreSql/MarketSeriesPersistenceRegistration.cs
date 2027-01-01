@@ -21,7 +21,9 @@ public static class MarketSeriesPersistenceRegistration
     {
         services.AddDbContext<MarketSeriesDbContext>((provider, options) =>
             options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
-        services.AddScoped<IMarketSeriesRegistry, PostgresMarketSeriesRegistry>();
+        services.AddScoped<PostgresMarketSeriesRegistry>();
+        services.AddScoped<IMarketSeriesRegistry>(provider => provider.GetRequiredService<PostgresMarketSeriesRegistry>());
+        services.AddScoped<IMarketSeriesOnboardingStore>(provider => provider.GetRequiredService<PostgresMarketSeriesRegistry>());
         return services;
     }
 }

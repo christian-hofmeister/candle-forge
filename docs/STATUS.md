@@ -28,12 +28,16 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Completed
 
+- Issue #63, step 2 (CLI/onboarding): added series registration, listing, show,
+  configuration, explicit archive/REST onboarding, verification-based activation
+  and disabling. Existing coverage and progress are preserved on adoption. See [series onboarding](market-series-onboarding.md). Release build passed with zero warnings/errors. Fresh Flyway V13 migrate/validate and all six new tests passed, including CLI execution, archive interruption and resume, REST checkpoint reuse, activation and acknowledgement policies. All 417 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed. Centralized scheduling and timer cutover remain pending.
+
 - Issue #63, step 1 (persistence foundation only): additive Flyway V13 adds the
   provider-aware registry and bounded latest maintenance state. EF Core and EF
   Core Relational 11.0.1 with Npgsql EF provider 11.0.0 restore with Npgsql 11.0.0.
   Scoped EF metadata adapters share the existing Npgsql data source and retain
   Flyway migration ownership. See [market series persistence](market-series-persistence.md).
-  Release solution build succeeded with zero warnings and errors. Fresh PostgreSQL 19.0 Flyway migrate/validate and populated V12 upgrade passed. All four focused registry integration tests passed, followed by all 411 .NET tests with no skips or failures. The disposable container was removed. CLI/onboarding, scheduler and deployment steps remain pending.
+  Release solution build succeeded with zero warnings and errors. Fresh PostgreSQL 19.0 Flyway migrate/validate and populated V12 upgrade passed. All four focused registry integration tests passed, followed by all 411 .NET tests with no skips or failures. The disposable container was removed. Scheduler and deployment steps remain pending.
 
 - Issue #70: enhanced the README with project highlights, CI and release-tag badges,
   production performance metrics, five supplied screenshots, and a persisted
@@ -476,11 +480,11 @@ The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHu
 issues by development phase, priority, dependencies and release checkpoints. It
 records the proposed delivery sequence, with issue #63 as the current next task.
 
-Issue #63 implementation has begun with the V13/EF Core foundation. See the [series registry and maintenance
+Issue #63 steps 1 and 2 are implemented and locally verified. See the [series registry and maintenance
 plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
 use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
-and rollback. Next implement registration and onboarding commands after verifying the persistence foundation.
+and rollback. Next implement the operation lease, persistent maintenance outcomes and bounded scheduler orchestration.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.

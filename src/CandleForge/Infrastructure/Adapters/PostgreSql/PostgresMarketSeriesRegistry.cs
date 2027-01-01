@@ -13,18 +13,28 @@ namespace CandleForge.Infrastructure.Adapters.PostgreSql;
 /// <remarks>
 /// This class is used internally by the PostgreSQL adapter to manage market series registrations and updates.
 /// </remarks>
-public sealed class PostgresMarketSeriesRegistry(MarketSeriesDbContext context) : IMarketSeriesRegistry
+public sealed partial class PostgresMarketSeriesRegistry(MarketSeriesDbContext context) : IMarketSeriesRegistry, IMarketSeriesOnboardingStore
 {
-    public async Task<MarketDataSeries> RegisterAsync(MarketSeriesIdentity identity, DateTimeOffset requestedStart,
-        CancellationToken cancellationToken)
+    public Task<MarketDataSeries> RegisterAsync(MarketSeriesIdentity identity, DateTimeOffset requestedStart,
+        CancellationToken cancellationToken) => RegisterCoreAsync(identity, requestedStart, null, false, cancellationToken);
+
+    public Task<MarketDataSeries> RegisterWithCoverageAsync(MarketSeriesIdentity identity, DateTimeOffset requestedStart,
+        MarketSeriesCoverageEvidence? evidence, CancellationToken cancellationToken) =>
+        RegisterCoreAsync(identity, requestedStart, evidence, true, cancellationToken);
+
+    private async Task<MarketDataSeries> RegisterCoreAsync(MarketSeriesIdentity identity, DateTimeOffset requestedStart,
+        MarketSeriesCoverageEvidence? evidence, bool requireCoverage, CancellationToken cancellationToken)
     {
         identity.ValidateBaseline(requestedStart);
+        evidence?.Validate(requestedStart);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // A provider may also be created concurrently by an existing ingestion adapter.
         await context.Database.ExecuteSqlAsync(
             $"INSERT INTO providers(code) VALUES ({identity.Provider}) ON CONFLICT(code) DO NOTHING", cancellationToken);
         var providerId = await context.Providers.AsNoTracking().Where(row => row.Code == identity.Provider)
             .Select(row => row.Id).SingleAsync(cancellationToken);
+        if (requireCoverage)
+            await EnsureRegistrationCoverageAsync(identity, providerId, requestedStart, evidence, cancellationToken);
         var existing = await FindRowAsync(identity, cancellationToken);
         if (existing is not null)
         {

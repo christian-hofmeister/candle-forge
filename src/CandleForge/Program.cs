@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using static CandleForge.CliTimestamp;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -24,6 +25,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("       CandleForge status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]");
     Console.WriteLine("       CandleForge repair SYMBOL START_UTC END_UTC [--replace-invalid] (Binance Spot, max 1000 minutes)");
     Console.WriteLine("       CandleForge check-db");
+    Console.WriteLine("       CandleForge series --help");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
     Console.WriteLine("       CandleForge report RUN_ID");
     Console.WriteLine("Apply database migrations with Flyway before importing (see README).");
@@ -32,8 +34,15 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     return 0;
 }
 
+if (args is ["series", "--help" or "-h"])
+{
+    Console.WriteLine(SeriesCommand.Help);
+    return 0;
+}
+
 try
 {
+    var seriesCommand = args[0] == "series" ? SeriesCommand.Parse(args) : null;
     var repair = args[0] == "repair" && (args.Length == 4 || args.Length == 5 && args[4] == "--replace-invalid");
     var verify = args[0] == "verify" && args.Length == 6;
     var status = args[0] == "status" && args.Length is 4 or 6;
@@ -42,13 +51,13 @@ try
     var report = args[0] == "report" && args.Length == 2;
     var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
     var sync = args[0] == "sync" && args.Length is 2 or 3;
-    if (!checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && !status && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    if (seriesCommand is null && !checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && !status && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
     var repairRequest = repair ? new ImportRequest(args[1], 60, ParseUtc(args[2]), ParseUtc(args[3]), MarketProviders.BinanceSpot) : null;
     var verificationRequest = verify ? new ImportRequest(args[2], int.Parse(args[3], CultureInfo.InvariantCulture), ParseUtc(args[4]), ParseUtc(args[5]), args[1]) : null;
-    var request = checkDatabase || simulate || report || archiveImport || sync || verify || repair || status ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var request = seriesCommand is not null || checkDatabase || simulate || report || archiveImport || sync || verify || repair || status ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
     var syncStart = sync && args.Length == 3 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
@@ -56,14 +65,17 @@ try
     if (request?.Provider == MarketProviders.BinanceSpot && request.IntervalSeconds != 60)
         throw new ArgumentException("Binance archive imports support one-minute candles only.");
     var builder = Host.CreateApplicationBuilder();
-    if (verify || repair || status) builder.Logging.ClearProviders();
-    if (repair) builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+    if (verify || repair || status || seriesCommand is not null) builder.Logging.ClearProviders();
+    if (repair || seriesCommand is not null) builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
         .ValidateOnStart();
     builder.Services.AddSingleton(serviceProvider =>
         NpgsqlDataSource.Create(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
     builder.Services.AddMarketSeriesPersistence();
+    builder.Services.AddScoped<ManageMarketSeries>();
+    builder.Services.AddScoped<OnboardMarketSeries>();
+    builder.Services.AddScoped<SeriesCli>();
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddOptions<RestSyncOptions>().Bind(builder.Configuration.GetSection("RestSync"))
         .Validate(options => options.IsValid(), "Invalid RestSync settings.").ValidateOnStart();
@@ -133,7 +145,12 @@ try
     var exitCode = 0;
     try
     {
-        if (checkDatabase)
+        if (seriesCommand is not null)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            exitCode = await scope.ServiceProvider.GetRequiredService<SeriesCli>().ExecuteAsync(seriesCommand, lifetime.ApplicationStopping);
+        }
+        else if (checkDatabase)
         {
             await using var connection = await host.Services.GetRequiredService<NpgsqlDataSource>()
                 .OpenConnectionAsync(lifetime.ApplicationStopping);
@@ -197,6 +214,16 @@ try
     }
     return exitCode;
 }
+catch (MarketSeriesOperationException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    return exception.ExitCode;
+}
+catch (MarketSeriesConcurrencyException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    return 1;
+}
 catch (SyncBootstrapRequiredException exception)
 {
     Console.Error.WriteLine(exception.Message);
@@ -218,12 +245,4 @@ catch (Exception exception)
     Console.Error.WriteLine($"Operation failed ({exception.GetType().Name}). Check arguments, configuration, database availability and provider connectivity. Use --help for usage.");
     Console.Error.WriteLine(FailureDiagnostics.Describe(exception));
     return 1;
-}
-
-static DateTimeOffset ParseUtc(string value)
-{
-    if (!value.EndsWith('Z') || !DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var timestamp))
-        throw new ArgumentException("Timestamps must use ISO 8601 UTC with a trailing Z.");
-    return timestamp;
 }

@@ -2,9 +2,7 @@
 
 Issue #63 introduces a small PostgreSQL registry and latest-maintenance-state
 model using EF Core, while the existing data-intensive market adapters retain
-Npgsql. This document describes the Phase 1 persistence foundation. CLI
-registration and onboarding, scheduled orchestration, and VPS timer cutover
-are subsequent implementation steps.
+Npgsql. This document describes the persistence foundation. Step 2 adds [CLI registration and onboarding](market-series-onboarding.md). Scheduled orchestration and VPS timer cutover are subsequent implementation steps.
 
 ## Packages and configuration
 
@@ -25,8 +23,7 @@ transactions before invoking ingestion and verification.
 
 Flyway remains the sole schema migration mechanism. Apply V13 with the same
 Flyway procedure as existing migrations. There are no EF migrations, `EnsureCreated`
-or automatic schema changes at startup. The existing commands do not resolve or
-query the new registry until later entry points are introduced.
+or automatic schema changes at startup. Existing single-series import, sync, verification and repair commands continue using their existing persistence. The series CLI resolves the registry inside a scoped host operation.
 
 ## V13 schema
 
@@ -39,9 +36,7 @@ query the new registry until later entry points are introduced.
 - New rows start Pending and disabled. A Ready row holds an accepted verification
   timestamp, assessed cutoff, counts of missing and unresolved anomaly intervals
   and an explicit acknowledgement note for unresolved findings. The registry port
-  persists readiness supplied by the Application. The upcoming onboarding use case
-  must establish it from real persisted coverage, verification and cursor state
-  before allowing activation.
+  persists readiness supplied by the Application. The onboarding use case establishes readiness from persisted coverage, verification and cursor state before allowing activation.
 - PostgreSQL maintains the registry revision and audit timestamps. Real changes
   advance revision and `updated_at`. No-op writes preserve both. The EF revision
   mapping detects concurrent configuration changes. The accepted historical baseline
