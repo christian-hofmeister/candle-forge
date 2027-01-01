@@ -120,3 +120,27 @@ actual workload. During the first and later scheduled reports, capture Docker
 CPU, memory and block I/O using `docker stats` for the PostgreSQL container,
 and compare elapsed report times and relation sizes. No VPS resources were
 used for the local benchmark.
+
+## Production measurements (2027-01-01)
+
+The operator measured historical BTCUSDT status reports on the VPS across the V12
+rollout. The earlier full report on December 31, 2026 covered 4,921,348 stored candles.
+After deploying v0.2.5 on January 1, 2027, the first report scanned all 114 UTC months
+and a subsequent incremental report reused 113 months.
+
+| Report | Elapsed wall time | Relative to previous full report |
+| --- | ---: | ---: |
+| Previous full status | 984 s | 1× |
+| V12 first full status | 14.093 s | 69.8× faster |
+| V12 incremental status | 3.226 s | 305.0× faster |
+
+The two verification tables occupied 88 KiB and 32 KiB including indexes (120 KiB
+combined). The operator confirmed 318 missing expected intervals, zero invalid
+candles and zero provenance conflicts. These were observed production timings under
+normal synchronization, with different report times and cache states. They are
+separate from the controlled synthetic benchmark above. VPS database CPU and I/O
+were not captured in these timing measurements.
+
+![Production full and incremental verification wall time comparison on a logarithmic axis](images/verification-performance.svg)
+
+See the [chart regeneration guide](images/README.md) for the plotted data source.
