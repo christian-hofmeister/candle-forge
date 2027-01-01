@@ -84,3 +84,23 @@ updates** where available to initiate a check outside the weekly schedule.
 When updates are available, verify the generated PRs target `develop` and that
 both GitHub Actions jobs run. A successful check may produce no PRs when all
 eligible dependencies are current. See [configuring version updates](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-version-updates).
+
+## Direct merge or a maintainer branch
+
+Routine Dependabot PRs can be merged directly after successful CI and compatibility review. Create a maintainer branch when source changes, regression tests, infrastructure updates or coordinated dependency upgrades are necessary. A local checkout for inspection or testing alone does not require a separate PR.
+
+Start a coordinated upgrade from the latest `develop`. To reuse a Dependabot patch on a personal branch, fetch the remote and create the branch without tracking the bot's branch:
+
+```bash
+git fetch origin
+git switch --no-track -c chore/upgrade-npgsql-to-11 origin/dependabot/nuget/src/CandleForge/develop/Npgsql-11.0.0
+git branch -vv
+```
+
+After implementing and testing changes, publish the personal branch explicitly (`git push -u origin chore/upgrade-npgsql-to-11`) and open a PR targeting `develop` which references the original Dependabot PR. Close the original PR after confirming that the replacement has been merged and covers the intended dependency updates. For example, the Npgsql 11 upgrade required source compatibility changes, and the Node.js 26 upgrade coordinated runtime, types and CI changes.
+
+## Troubleshooting updates
+
+If Dependabot reports that it is rebasing a PR, wait for the update and inspect the update-job logs under **Insights → Dependency graph → Dependabot**. The `@dependabot rebase` PR comment requests a fresh rebase. Review the latest head and CI after it completes. If another Dependabot PR supersedes a stuck one, compare their package versions and changes before closing the redundant PR. Do not edit the bot branch casually, since maintainer commits can affect automatic rebasing.
+
+Follow the [pull request guide](git-pr.md) for review and the [release guide](git-flow.md) for promoting dependency updates to production.

@@ -24,10 +24,15 @@ verification are verified on both environments. The operator deployed V12 in
 production release v0.2.5. The operator confirmed successful GitHub-hosted
 Backend and Frontend jobs. Dependabot is active, and Npgsql 11 was merged into
 `develop` and verified on staging. The Node.js 26 LTS toolchain was also merged
-and verified on staging. Architecture Decision Records are the current
-documentation task.
+and verified on staging. Architecture Decision Records and the Git development and release workflow are documented.
 
 ## Completed
+
+- Issue #71: documented [branch flow and releases](git-flow.md), [pull requests](git-pr.md),
+  and extended the [Dependabot workflow](git-dependabot.md). Added a GitHub PR
+  template, README navigation and redirects from the copied guidance. Verified
+  repository merge settings and documented the current absence of enforced branch
+  protection. Documentation-only change with no application tests required.
 
 - Issue #68: nine accepted architecture decision records document the existing
   architecture, persistence, provider identity, candle resolution, import
@@ -443,7 +448,6 @@ documentation task.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.
-2. Document the Git development and release workflow and create the architecture
-   and database diagrams linking to the ADRs.
+2. Create the architecture and database diagrams linking to the ADRs.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.
