@@ -63,6 +63,7 @@ try
         .ValidateOnStart();
     builder.Services.AddSingleton(serviceProvider =>
         NpgsqlDataSource.Create(serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
+    builder.Services.AddMarketSeriesPersistence();
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddOptions<RestSyncOptions>().Bind(builder.Configuration.GetSection("RestSync"))
         .Validate(options => options.IsValid(), "Invalid RestSync settings.").ValidateOnStart();

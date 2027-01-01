@@ -25,6 +25,7 @@ updates:
         patterns:
           - Npgsql
           - 'Npgsql.*'
+          - 'Microsoft.EntityFrameworkCore*'
         update-types: [minor, patch]
       testing:
         patterns:

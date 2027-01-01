@@ -1,9 +1,12 @@
 # Database schema
 
-The PostgreSQL schema described here follows Flyway migrations V1–V12 in
+The existing ER diagrams describe Flyway migrations V1–V12 in
 [`database/migrations`](../database/migrations). Each environment has its own
 database. See [ADR002](decisions/ADR002-postgresql-and-flyway.md) and
 [ADR003](decisions/ADR003-provider-specific-market-data-identity.md).
+
+V13 adds the [market series registry and maintenance metadata](market-series-persistence.md).
+The full issue #63 delivery will extend the ER diagrams to include these new tables.
 
 ## Schema overview
 

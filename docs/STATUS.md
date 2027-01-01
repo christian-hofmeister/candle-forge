@@ -18,7 +18,7 @@ B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing 
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V12, adding compact incremental verification facts and
+Production currently runs V12, adding compact incremental verification facts and
 execution progress. V11 automatic coverage extension and V12 incremental
 verification are verified on both environments. The operator deployed V12 in
 production release v0.2.5. The operator confirmed successful GitHub-hosted
@@ -27,6 +27,13 @@ Backend and Frontend jobs. Dependabot is active, and Npgsql 11 was merged into
 and verified on staging. Architecture Decision Records and the Git development and release workflow are documented.
 
 ## Completed
+
+- Issue #63, step 1 (persistence foundation only): additive Flyway V13 adds the
+  provider-aware registry and bounded latest maintenance state. EF Core and EF
+  Core Relational 11.0.1 with Npgsql EF provider 11.0.0 restore with Npgsql 11.0.0.
+  Scoped EF metadata adapters share the existing Npgsql data source and retain
+  Flyway migration ownership. See [market series persistence](market-series-persistence.md).
+  Release solution build succeeded with zero warnings and errors. Fresh PostgreSQL 19.0 Flyway migrate/validate and populated V12 upgrade passed. All four focused registry integration tests passed, followed by all 411 .NET tests with no skips or failures. The disposable container was removed. CLI/onboarding, scheduler and deployment steps remain pending.
 
 - Issue #70: enhanced the README with project highlights, CI and release-tag badges,
   production performance metrics, five supplied screenshots, and a persisted
@@ -469,11 +476,11 @@ The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHu
 issues by development phase, priority, dependencies and release checkpoints. It
 records the proposed delivery sequence, with issue #63 as the current next task.
 
-Issue #63 is prepared for implementation. See the [series registry and maintenance
+Issue #63 implementation has begun with the V13/EF Core foundation. See the [series registry and maintenance
 plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
 use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
-and rollback. Implementation and verification remain pending.
+and rollback. Next implement registration and onboarding commands after verifying the persistence foundation.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.

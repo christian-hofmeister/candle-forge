@@ -69,6 +69,7 @@ operation and recovery.
 
 - [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63)
 - [Implementation plan](../architecture/market-data-series-management-plan.md)
+- [V13 and EF Core persistence foundation](../market-series-persistence.md)
 - [ADR001 – Hexagonal architecture](ADR001-hexagonal-architecture.md)
 - [ADR002 – PostgreSQL and Flyway](ADR002-postgresql-and-flyway.md)
 - [ADR005 – Atomic and resumable imports](ADR005-atomic-resumable-imports.md)

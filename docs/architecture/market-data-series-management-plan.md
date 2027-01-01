@@ -1,11 +1,10 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | Proposed implementation plan  
+**Status** | In progress (step 1 implemented and locally verified)<br>
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
-This plan is prepared for review and subsequent implementation. All commands,
-new tables, options, unit names and transitions below are proposed contracts.
+V13 and the EF Core metadata foundation are implemented. The remaining commands, options, unit names and orchestration transitions below describe proposed contracts.
 The existing CLI, schema and deployed timers remain operational until delivery.
 See [ADR010 (proposed)](../decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 
@@ -56,7 +55,7 @@ all schema changes, including the registry and operational metadata.
 Use specific ports and cohesive use cases. Keep service scope creation in the
 host/infrastructure boundary. Reuse existing domain validation and policies.
 
-## 2. Schema proposal (V13 if V12 is still latest)
+## 2. Schema (V13)
 
 ### `market_data_series`
 
@@ -65,9 +64,7 @@ primary key. Use the existing `providers` foreign key. Register Binance Spot
 only, enforce interval 60, and use the existing `ImportRequest` symbol and UTC
 alignment rules. The migration can enforce interval and symbol shape locally.
 Because provider code lives in another table, enforce the supported provider
-in the registry application contract and at the database boundary using a small
-provider-aware constraint implementation (for example a trigger). Avoid a
-hard-coded numeric provider ID. Format validation is sufficient for registration;
+in the registry application contract and at the database boundary. V13 uses a fixed provider_code and a composite FK to providers(id, code), with a small provider lookup unique index. Format validation is sufficient for registration;
 provider availability and listing evidence are established during onboarding.
 
 | Field | Purpose |
@@ -78,7 +75,7 @@ provider availability and listing evidence are established during onboarding.
 | `enabled` | Overall activation, defaults false, requires Ready |
 | `sync_enabled`, `verify_enabled`, `repair_enabled`, `status_enabled` | Independent operation switches, default true |
 | `onboarding_verified_at`, `onboarding_verified_until` | Last accepted readiness check and its exclusive cutoff |
-| `onboarding_missing_intervals`, `onboarding_note` | Observed gap count and explicit acceptance note where allowed |
+| `onboarding_missing_intervals`, `onboarding_unresolved_anomaly_intervals`, `onboarding_note` | Observed gap/anomaly counts and explicit acceptance note where allowed |
 | `revision` | Optimistic concurrency token for configuration and activation changes |
 | `created_at`, `updated_at` | Database-owned audit timestamps using V5 trigger semantics |
 
@@ -127,9 +124,7 @@ unnecessary for the current issue. Measure table/index size during integration.
 
 - Select stable EF Core and `Npgsql.EntityFrameworkCore.PostgreSQL` versions that
   support `net11.0`, the configured SDK and the existing Npgsql 11 baseline.
-  Verify actual package compatibility and restore resolution before choosing
-  exact versions during implementation. Do not downgrade Npgsql or silently
-  introduce incompatible runtime versions.
+  Step 1 resolved EF Core and EF Core Relational 11.0.1 with the Npgsql EF provider 11.0.0 and existing Npgsql 11.0.0 through successful solution restore.
 - Use Fluent API: explicit table and column names, composite keys, relationships,
   nullability, UTC timestamp mapping, database-generated audit properties,
   and optimistic concurrency mapping for `revision`. Verify database-generated
@@ -419,7 +414,7 @@ service success and cursor progress. Test rollback on staging before production.
 
 | Step | Deliverable | Gate |
 | --- | --- | --- |
-| 1 | V13 migration + stable EF Core package compatibility + scoped registry infrastructure | Fresh Flyway migrate/validate and populated V12 upgrade; schema constraints, identity, audit and EF mappings tested on PostgreSQL |
+| 1 (complete) | V13 migration + stable EF Core package compatibility + scoped registry infrastructure | Fresh Flyway migrate/validate and populated V12 upgrade passed. Four focused registry integration tests and 411 total .NET tests passed. |
 | 2 | Registry CLI, lifecycle and readiness/onboarding | Unit tests, existing BTCUSDT adoption without checkpoint/history changes; new pair resumes safely; invalid activation and evidence rejected |
 | 3 | Operation lease/progress persistence and sequential scheduler | Fair ordering, budgets, failure isolation, cancellation, stale Running recovery, optimistic updates and separate worker scopes |
 | 4 | `sync-all`, `verify-all`, `repair-all`, `status-all` | Existing use cases invoked with correct scopes/exit classes; two-series tests; no data-intensive EF tracking or changed single commands |
