@@ -16,11 +16,30 @@ Other branches and pull requests do not deploy. Both deployment targets run Flyw
 Provision a dedicated Linux agent labelled `candle-forge-linux` with:
 
 - Git, Bash, Python 3, tar, and standard Unix utilities.
-- Node.js 24.x (at least 24.15.0) and npm 11.x on the agent's PATH, with registry access.
+- Node.js 26.x (at least 26.15.1) and npm 11.x (at least 11.21.3) on the agent's
+  PATH, with registry access. The exact baseline is in `src/CandleForge.Admin/.nvmrc`.
 - The .NET SDK selected by `global.json`.
 - Flyway CLI on `PATH`, including its Java runtime and PostgreSQL support.
 - Docker CLI connected to a local Docker Engine, with permission to run containers.
 - Network access to the Git host, NuGet, and the PostgreSQL container image registry.
+
+For the Node.js 26 upgrade, provision the new runtime on the agent before building
+the upgrade branch. Node 26.15.1 includes npm 11.21.3. The official Linux Node 26
+binary requires libatomic (on Ubuntu, `libatomic1`). Retain the previous Node 24
+installation if older release tags need to be rebuilt, and select the runtime
+compatible with the version in the checked-out branch. See the
+[Node.js 26 LTS release notes](https://nodejs.org/en/blog/release/v26.13.0).
+
+Verify the version available to the Jenkins service account (using the same PATH
+as the agent) before running the pipeline:
+
+```bash
+sudo -u jenkins-agent node --version
+sudo -u jenkins-agent npm --version
+```
+
+The Prerequisites stage prints the pinned baseline and detected tool versions.
+The frontend dependency installation enforces the package's engine constraints.
 
 The agent must run directly on the Docker host with access to its loopback published
 ports; a remote Docker daemon or an agent inside an isolated container is not supported

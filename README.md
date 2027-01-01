@@ -20,6 +20,7 @@ See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
 
 - .NET 11 (stable), pinned by `global.json`; install the .NET 11 SDK to develop.
 - PostgreSQL 19 in Docker Compose, locally and on the VPS. The image is pinned to 19.0.
+- Node.js 26 LTS and npm 11 for the React admin frontend, selected by its `.nvmrc`.
 - Npgsql 11 for parameterized SQL; Flyway CLI for versioned SQL migrations.
 - Built-in hosting, configuration, dependency injection and structured logging.
 - Import and simulation need no Azure services or Coinbase credentials. Optional web

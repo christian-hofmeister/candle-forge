@@ -26,6 +26,11 @@ introduced. The .NET SDK, PostgreSQL image, Flyway CLI
 and Node.js runtime pins remain deliberate infrastructure changes, reviewed through
 the normal development workflow.
 
+Keep `@types/node` on the same major version as the Node.js runtime declared in
+`src/CandleForge.Admin/.nvmrc` and `package.json`. When upgrading to a new Node major,
+update both together with the CI toolchain and developer prerequisites. The frontend
+toolchain test checks this alignment.
+
 ## Security updates
 
 Dependabot alerts and security updates are enabled for Candle Forge in the
