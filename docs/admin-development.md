@@ -12,8 +12,21 @@ HTTP health workflow below needs no credentials and assumes HTTPS is not configu
 ## Prerequisites
 
 - The .NET SDK selected in `global.json`.
-- Node.js 24.15.0 or a newer 24.x release, with npm 11.x. The frontend's `.nvmrc`
+- Node.js 26.15.1 LTS or a newer 26.x release, with npm 11.21.3 or a newer 11.x release. The frontend's `.nvmrc`
   records the baseline; `.npmrc` enforces the engines declared in `package.json`.
+
+With nvm-windows, install and select the pinned release before restoring packages:
+
+```powershell
+nvm install 26.15.1
+nvm use 26.15.1
+node --version
+npm --version
+```
+
+On Linux with nvm, run `nvm install` and `nvm use` from `src/CandleForge.Admin`
+to select the version declared in `.nvmrc`. The bundled npm for Node 26.15.1 is
+11.21.3. See the [Node.js LTS release schedule](https://nodejs.org/en/about/previous-releases).
 
 No database configuration is needed for this workflow. From the repository root,
 install the locked frontend dependencies:
@@ -104,9 +117,12 @@ The lockfile is committed; use `npm ci` for repeatable installation. `npm run pr
 can inspect the built files locally on port 4173, but does not provide the API proxy.
 Use `npm run dev` to verify the full local API workflow.
 
-Jenkins requires Node.js 24.x (at least 24.15.0) and npm 11.x on the build agent's PATH.
+Jenkins requires Node.js 26.x (at least 26.15.1) and npm 11.x (at least 11.21.3)
+on the build agent's PATH.
 Its Frontend build stage runs `npm ci`, the Node test suite and the TypeScript/production
-build. Tests use Node's built-in runner and mocked API responses, not live Microsoft
+build. The Node test runner uses its built-in stable TypeScript type stripping;
+the test suite also checks the runtime, engine and Node type-definition major versions.
+Tests use mocked API responses, not live Microsoft
 services or a browser. After successful verification, Jenkins deploys `develop` to
 staging and version tags on `main` to production; see the [Jenkins guide](jenkins.md).
 The existing release archive still

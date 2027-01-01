@@ -11,7 +11,8 @@ must pass before merging.
 | Frontend | Locked npm install, Node tests, TypeScript checking and Vite production build |
 
 The backend uses the SDK declared in `global.json`, and the frontend uses Node
-24.15.0 with npm 11 as required by its package manifest. NuGet packages are cached
+26.15.1 with bundled npm 11.21.3, selected from `src/CandleForge.Admin/.nvmrc`.
+The package manifest enforces the supported Node and npm versions. NuGet packages are cached
 by SDK and project dependency declarations. npm's download cache is keyed by
 `src/CandleForge.Admin/package-lock.json`. Dependency restore runs on every CI
 execution, including cache hits.
@@ -56,8 +57,8 @@ Repository settings are configured separately from the workflow. See
 
 ## Run the same checks locally
 
-On a Linux development environment with the repository .NET SDK, Node.js 24.15.0
-or compatible 24.x, npm 11, Python 3, Flyway and Docker:
+On a Linux development environment with the repository .NET SDK, Node.js 26.15.1
+or compatible newer 26.x, npm 11.21.3 or compatible newer 11.x, Python 3, Flyway and Docker:
 
 ```bash
 dotnet restore CandleForge.slnx

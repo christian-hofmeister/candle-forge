@@ -30,6 +30,7 @@ pipeline {
                     dotnet --version
                     flyway -v
                     python3 --version
+                    echo "Frontend Node.js baseline: $(cat src/CandleForge.Admin/.nvmrc)"
                     node --version
                     npm --version
                     docker info > /dev/null
@@ -51,7 +52,7 @@ pipeline {
                 dir('src/CandleForge.Admin') {
                     sh '''
                         set -eu
-                        npm ci --no-audit --no-fund
+                        npm ci --no-audit --no-fund --engine-strict
                         npm test
                         npm run build
                     '''

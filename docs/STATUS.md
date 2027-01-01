@@ -22,10 +22,22 @@ The latest schema is V12, adding compact incremental verification facts and
 execution progress. V11 automatic coverage extension and V12 incremental
 verification are verified on both environments. The operator deployed V12 in
 production release v0.2.5. The operator confirmed successful GitHub-hosted
-Backend and Frontend jobs. Dependabot is active; the Npgsql 11 compatibility
-upgrade is the current dependency maintenance task.
+Backend and Frontend jobs. Dependabot is active, and Npgsql 11 was merged into
+`develop` and verified on staging. The current dependency maintenance task is
+the Node.js 26 LTS toolchain upgrade.
 
 ## Completed
+
+- Node.js 26 toolchain upgrade (supersedes the types-only Dependabot PR #76):
+  Node.js 26.15.1 LTS, bundled npm 11.21.3 and @types/node 26.6.12. The frontend
+  `.nvmrc` is the GitHub Actions runtime source of truth; package engines enforce
+  compatible Node 26 and npm 11 releases. Jenkins reports the pinned baseline and
+  explicitly enforces engines during the locked install. Stable native TypeScript
+  stripping replaces the experimental test flag. A toolchain regression test
+  ensures the Node runtime, engine range and type-definition major agree.
+  No React or Vite version changes were needed. The Jenkins agent requires the
+  new Node runtime and libatomic before building the branch. See
+  [admin development](admin-development.md) and [Jenkins prerequisites](jenkins.md).
 
 - Npgsql 11 upgrade (replaces the package-only Dependabot PR #80): the driver
   removed multiplexing, so both obsolete connection-string builder checks were
@@ -35,6 +47,8 @@ upgrade is the current dependency maintenance task.
   Regression tests cover `Multiplexing=true`, `Multiplexing=false` and the former
   coalescing threshold option. No database migration is required. See the
   [Npgsql 11 release notes](https://www.npgsql.org/doc/release-notes/11.0.html).
+  The operator confirmed successful staging database connectivity, REST sync and
+  incremental verification after merger; zero invalid candles or provenance conflicts.
 
 - Issue #67: Dependabot configuration covers all five NuGet projects, the admin
   npm manifest and GitHub Actions. Weekly routine updates target `develop` with
@@ -295,6 +309,15 @@ upgrade is the current dependency maintenance task.
 
 ## Build and Test Status
 
+- Node.js 26 (2027-01-01): Windows nvm installed 26.15.1 alongside the previous
+  Node 24 installation. The lockfile was regenerated with bundled npm 11.21.3;
+  only @types/node, its undici-types dependency, and root engine metadata changed.
+  Strict `npm ci`, all 15 frontend tests, TypeScript checking and Vite production
+  build passed on both Windows and Ubuntu 24.04 (official Node binary checksum
+  verified; Ubuntu's libatomic1 package was provided temporarily for testing).
+  Actionlint validated the updated workflow. Hosted CI and Jenkins agent runtime
+  provisioning remain pending; backend application code was unaffected.
+
 - Npgsql 11.0.0 upgrade (2027-01-01): Release build passed with zero warnings
   and errors; all 353 unit/adapter tests passed on the upgrade branch. A separate
   temporary checkout of `origin/develop` with the upgrade changes, including
@@ -303,7 +326,7 @@ upgrade is the current dependency maintenance task.
   This includes writer lease ownership, recovery, cancellation, contention and
   shared throttling. Flyway V12 migrate/validate succeeded on disposable
   PostgreSQL 19.0. The test container and temporary checkout were removed.
-  Hosted CI and staging verification remain pending for the upgrade PR.
+  Hosted CI and staging verification subsequently succeeded according to the operator.
 
 - Issue #67 (2027-01-01): Dependabot v2 configuration passed SchemaStore JSON
   schema validation and was checked against all five project directories in
@@ -403,8 +426,9 @@ upgrade is the current dependency maintenance task.
 
 ## Next Steps
 
-1. Verify Npgsql 11 on the upgrade PR and staging before the next release.
-   Remove retired connection-string options in deployed environments if present.
+1. Provision Node.js 26.15.1 and npm 11.21.3 plus libatomic on the Jenkins agent,
+   verify hosted CI and staging frontend behavior, and close the superseded types PR.
+   Include the verified Npgsql 11 upgrade in the next production release.
 2. Document the Git development and release workflow, then introduce ADRs.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.
