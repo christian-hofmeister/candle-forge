@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="405" viewBox="0 0 1000 405" role="img" aria-labelledby="title desc">
+  <title id="title">Production historical verification performance</title><desc id="desc">Previous full 984 seconds, optimized full 14.093 seconds, incremental 3.226 seconds. Horizontal axis is logarithmic.</desc>
+  <rect x="1" y="1" width="998" height="403" rx="12" fill="#ffffff" stroke="#dce6e9"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#172d38">
+  <text x="36" y="45" font-size="26" font-weight="bold">Historical verification | Production</text>
+  <text x="36" y="76" fill="#4b6571">BTCUSDT · ~4.9 million candles · v0.2.5 · 1 Jan 2027</text>
+  <line x1="300" y1="101" x2="300" y2="286" stroke="#dce6e9"/>
+  <text x="300" y="310" text-anchor="middle" font-size="14">1</text>
+  <line x1="496.66666666666663" y1="101" x2="496.66666666666663" y2="286" stroke="#dce6e9"/>
+  <text x="496.66666666666663" y="310" text-anchor="middle" font-size="14">10</text>
+  <line x1="693.3333333333333" y1="101" x2="693.3333333333333" y2="286" stroke="#dce6e9"/>
+  <text x="693.3333333333333" y="310" text-anchor="middle" font-size="14">100</text>
+  <line x1="890" y1="101" x2="890" y2="286" stroke="#dce6e9"/>
+  <text x="890" y="310" text-anchor="middle" font-size="14">1000</text>
+  <text x="36" y="137" font-weight="bold">Previous full status</text>
+  <rect x="300" y="115" width="588.62" height="32" rx="4" fill="#78909b"/>
+  <text x="898.6223693581638" y="137" font-size="15" font-weight="bold">984 s</text>
+  <text x="36" y="201" font-weight="bold">Optimized full status</text>
+  <rect x="300" y="179" width="225.97" height="32" rx="4" fill="#386b9d"/>
+  <text x="535.970678879281" y="201" font-size="15" font-weight="bold">14.093 s</text>
+  <text x="36" y="265" font-weight="bold">Incremental status</text>
+  <rect x="300" y="243" width="100.04" height="32" rx="4" fill="#216b59"/>
+  <text x="410.0373247337454" y="265" font-size="15" font-weight="bold">3.226 s</text>
+  <text x="595" y="338" text-anchor="middle" font-size="15">Elapsed wall time in seconds (log scale, lower is better)</text>
+  <text x="36" y="377" fill="#216b59" font-size="17" font-weight="bold">Full: 69.8× faster · Incremental: 305.0× faster · Verification metadata: 120 KiB</text>
+  </g>
+</svg>

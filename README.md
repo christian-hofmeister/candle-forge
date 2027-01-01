@@ -1,9 +1,53 @@
 # Candle Forge
 
-Candle Forge imports historical cryptocurrency candles from Coinbase and Binance Spot into PostgreSQL
-and runs reproducible, long-only strategy simulations against stored candles. This is a
-learning project. A React admin foundation is available; business screens and real-money
-trading are outside the current scope.
+[![CI — develop](https://github.com/christian-hofmeister/candle-forge/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/christian-hofmeister/candle-forge/actions/workflows/ci.yml)
+[![Latest release tag](https://img.shields.io/github/v/tag/christian-hofmeister/candle-forge?sort=semver&label=release)](https://github.com/christian-hofmeister/candle-forge/tags)
+
+**A .NET and PostgreSQL platform for historical cryptocurrency market data and reproducible trading strategy research.**
+
+Candle Forge is an engineering and quantitative research learning project. It imports,
+validates and maintains Coinbase and Binance Spot market data, runs persisted strategy
+simulations, and deploys a React authentication foundation to separate staging and
+production environments. Simulation management screens and further strategy features
+are planned. All trading is simulated.
+
+[Getting started](#setup-and-first-import) · [Architecture](docs/architecture.md) ·
+[Performance](#production-performance) · [Simulation showcase](#strategy-simulations) ·
+[Development workflow](#development-workflow)
+
+## Project highlights
+
+- **Market data engineering** — idempotent imports, archive checksums, transactional
+  checkpoints, resumable processing, REST synchronization and audited gap repair.
+- **Data quality and performance** — provider-specific candle identity, documented
+  trading coverage, monthly verification cache with transactional invalidation.
+- **Reproducible research** — versioned strategy configurations, run-owned candle
+  snapshots, decisions, simulated orders and fills, equity and drawdown metrics.
+- **Platform engineering** — hexagonal boundaries, PostgreSQL and Flyway, automated
+  backend/frontend checks, Jenkins deployments and systemd scheduling.
+- **Web foundation** — React, ASP.NET Core, OpenID Connect and administrator authorization.
+
+## Production performance
+
+BTCUSDT production measurements from December 31, 2026 and the V12 rollout on January 1, 2027 (release `v0.2.5`).
+
+| Metric | Observed result |
+| --- | ---: |
+| Historical dataset | ~4.9 million one-minute candles since August 2017 |
+| Previous full status | 984 s |
+| Optimized full status | 14.093 s (69.8× faster) |
+| Incremental status | 3.226 s (305.0× faster) |
+| Additional verification storage | 120 KiB |
+| Historical missing expected intervals | 318 |
+| Invalid candles / provenance conflicts | 0 / 0 |
+| Scheduled REST synchronization | Every five minutes |
+
+![Production verification wall times: 984 seconds before optimization, 14.093 seconds for full status and 3.226 seconds for incremental status](docs/images/verification-performance.svg)
+
+These are operator-observed elapsed wall times from production reports across the
+V12 deployment. The incremental report reused 113 historical months. The measurements
+reflect that workload and environment. See the [production measurement record](docs/verification-performance.md#production-measurements-2027-01-01)
+and [incremental verification ADR](docs/decisions/ADR009-incremental-verification.md).
 
 ## System overview
 
@@ -11,6 +55,16 @@ trading are outside the current scope.
 
 Explore the [application architecture](docs/architecture.md), [database schema](docs/database-schema.md),
 [market data pipeline](docs/architecture.md#market-data-pipeline) and [deployment architecture](docs/architecture.md#deployment-architecture).
+
+## Web application showcase
+
+The current React workspace demonstrates Microsoft sign-in, session state,
+administrator authorization and API liveness. Simulation and research screens
+are planned in the [admin frontend roadmap](docs/admin-frontend.md).
+
+| Signed-out workspace | Signed-in administrator |
+| --- | --- |
+| [![Signed-out React workspace with Microsoft sign-in and a responding API](docs/images/dashboard-user.png)](docs/images/dashboard-user.png) | [![Signed-in React workspace showing administrator access granted and API liveness](docs/images/dashboard-admin.png)](docs/images/dashboard-admin.png) |
 
 ## Current development direction
 
@@ -103,7 +157,45 @@ production. See the guide for the required VPS services, permissions and HTTPS s
 
 ![Staging and production deployment architecture](docs/diagrams/deployment-architecture.svg)
 
+### Delivery showcase
+
+**Jenkins staging pipeline** — successful `develop` builds, automated checks,
+release artifacts and deployment stages.
+
+[![Successful Jenkins develop pipeline with green build, test and deployment stages](docs/images/jenkins-develop-pipeline.png)](docs/images/jenkins-develop-pipeline.png)
+
+<details>
+<summary>GitHub Actions and Dependabot screenshots</summary>
+
+**GitHub Actions** — successful Backend and Frontend checks, including
+PostgreSQL integration tests and Flyway validation.
+
+[![GitHub Actions run showing successful Backend and Frontend jobs and backend test steps](docs/images/github-actions-ci.png)](docs/images/github-actions-ci.png)
+
+**Dependabot** — a merged grouped update covering five .NET packages.
+
+[![Merged Dependabot pull request showing five grouped Microsoft package updates](docs/images/dependabot-pull-requests.png)](docs/images/dependabot-pull-requests.png)
+
+</details>
+
 ## Strategy simulations
+
+### Simulation showcase
+
+The equity series below comes from the persisted `MR-H1-5` mean-reversion
+experiment, evaluated on Coinbase BTC-EUR hourly candles in January–June 2025.
+The run recorded 4,344 hourly mark-to-market observations, with fees and slippage
+included in the simulation. Initial capital was EUR 10,000 and final equity was
+EUR 10,233.80 (+2.34%), with maximum close-to-close drawdown of 2.14%.
+
+![Persisted hourly simulated BTC-EUR equity curve from January through June 2025, starting at EUR 10,000 and ending at EUR 10,233.80](docs/images/equity-btc-eur-h1-2025.svg)
+
+The run is a development experiment with 22 closed positions. See its
+[parameters, provenance and interpretation](docs/experiments/2025-mean-reversion.md)
+and the [chart source and regeneration instructions](docs/images/README.md).
+Past simulated results do not establish future profitability.
+
+### Running simulations
 
 Recorded development results: [BTC-EUR H1 2025 experiment log](docs/experiments/2025-h1.md).
 Mean-reversion variants: [5% and 4% thresholds, H1 and Q3 results](docs/experiments/2025-mean-reversion.md).

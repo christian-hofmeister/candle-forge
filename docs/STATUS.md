@@ -28,6 +28,16 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Completed
 
+- Issue #70: enhanced the README with project highlights, CI and release-tag badges,
+  production performance metrics, five supplied screenshots, and a persisted
+  simulation equity curve. The [showcase image guide](images/README.md) documents
+  chart sources, screenshot context and regeneration. Exported 4,344 hourly values
+  read-only from the completed local MR-H1-5 run and verified the result against
+  stored metrics. Both SVGs regenerate byte-for-byte, 104 local file links were
+  checked, and the supplied screenshots and charts were visually reviewed.
+  Documentation-only change. No new simulations or application tests were needed.
+  GitHub display and live badges remain to be checked after push.
+
 - Issue #69: documented [system and application architecture](architecture.md),
   [detailed market data workflows](architecture/workflows.md), deployment and [database schema](database-schema.md) with editable
   Mermaid diagrams and generated SVGs. The schema diagrams follow Flyway V1–V12,
@@ -457,6 +467,5 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.
-2. Add README screenshots showcasing the implemented user interface.
-3. Implement simulation handling of trading interruptions and unresolved gaps
+2. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.
