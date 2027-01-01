@@ -10,11 +10,11 @@ using CandleForge.Infrastructure.Adapters.PostgreSql;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
-if (args.Length != 3 || args[0] is not ("legacy" or "bulk") ||
+if (args.Length != 3 || args[0] is not ("legacy" or "bulk" or "verification") ||
     !int.TryParse(args[1], out var count) || count < 1 ||
     !int.TryParse(args[2], out var size) || size is < 1 or > 100_000)
 {
-    Console.Error.WriteLine("Usage: legacy|bulk <candle-count> <batch-size>. Set CANDLE_FORGE_BENCHMARK_DATABASE to a disposable database ending in _benchmark.");
+    Console.Error.WriteLine("Usage: legacy|bulk <candle-count> <batch-size> or verification <candle-count> <legacy-page-samples>. Set CANDLE_FORGE_BENCHMARK_DATABASE to a disposable database ending in _benchmark.");
     return 2;
 }
 var connectionString = Environment.GetEnvironmentVariable("CANDLE_FORGE_BENCHMARK_DATABASE");
@@ -33,6 +33,11 @@ try
     var postgresVersion = await versionCommand.ExecuteScalarAsync();
     var start = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
     var market = new ImportRequest("BTCUSDT", 60, start, start.AddMinutes(count), MarketProviders.BinanceSpot);
+    if (args[0] == "verification")
+    {
+        await VerificationBenchmark.RunAsync(dataSource, market, count, size, postgresVersion);
+        return 0;
+    }
     var store = new PostgresImportRecoveryStore(dataSource, TimeProvider.System,
         Options.Create(new ArchivePersistenceOptions { MaxCandlesPerPage = size, MaxSourceBatchRecords = size }));
     ImportWork? work = null;

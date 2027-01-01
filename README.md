@@ -654,6 +654,10 @@ documented coverage boundary on committed REST pages and records audited changes
 See [historical verification](docs/historical-verification.md) and
 [REST synchronization](docs/rest-sync.md#automatic-extension-of-documented-coverage-v11).
 
+V12 reuses compact monthly verification facts for status reports, with transactional
+invalidation on candle changes. Explicit `verify` forces a fresh scan. See
+[verification performance and storage](docs/verification-performance.md).
+
 ### Explicit historical repair (B09)
 
 Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bounded CLI usage, conflict policy and recovery.

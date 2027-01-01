@@ -1,6 +1,6 @@
 # Candle Forge – Project Status
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Current Milestone
 
@@ -9,16 +9,27 @@ and sync-attempt tracking were verified on staging. The operator deployed v0.2.2
 to production, completed the BTCUSDT archive import from August 2017 to December
 2026, resumed REST synchronization and enabled all four production timers.
 Production has documented listing coverage and 28 exceptions (8,309 minutes).
-The operator identified 318 remaining historical missing intervals; the full
-post-classification status report has not yet been confirmed.
+The operator confirmed the full Production status report after deploying v0.2.3:
+4,921,348 stored candles, 318 missing expected intervals, zero invalid/unexpected
+candles and zero provenance conflicts. The two unknown intervals were the tail
+between the last sync cursor and the completed verification cutoff. The report
+took 16 minutes 24 seconds.
 B01 contracts, B02 provenance/recovery storage (V1–V4), B03 streaming parsing and
 B04 archive planning/downloads, B05 bounded atomic persistence and B06 resumable
 archive import/shared writer protection are implemented. The detailed
 task order and acceptance criteria are in the [Binance backlog](binance-backlog.md).
-The latest schema is V11, adding atomic extension of documented coverage to the
-committed REST cursor and a persistent coverage metadata change history.
+The latest schema is V12, adding compact incremental verification facts and
+execution progress. V11 automatic coverage extension is verified on both environments.
 
 ## Completed
+
+- Issue #62: bounded monthly candle scans use the existing series identity index.
+  Status reuses compact, revision-checked candle facts, with transactional
+  invalidation for candle writes, repairs and manual edits. Coverage, exceptions,
+  anomaly and provenance facts are reevaluated in every snapshot. Explicit
+  verification forces a fresh scan. V12 adds only two small metadata tables with
+  primary keys, no new candle index or historical data rewrite. See
+  [verification performance](verification-performance.md).
 
 - Issue #67: extend existing, connected market coverage on every committed REST
   page, capped by delisting and the completed cutoff. Preserve listing, evidence
@@ -157,10 +168,12 @@ committed REST cursor and a persistent coverage metadata change history.
 ## Work in Progress
 
 - The operator confirmed separate staging and production paths, versioned
-  market-data deployments via Jenkins, Flyway migrations through V10 and all four
+  market-data deployments via Jenkins, Flyway migrations through V11 and all four
   environment-specific BTCUSDT timers. See [Jenkins setup](jenkins.md) and
   [Linux scheduling](linux-market-data.md). Observe the scheduled daily runs.
-- V11 live deployment and coverage extension verification are pending.
+- V11 live deployment and automatic coverage extension were verified by the operator
+  on staging and production v0.2.3. Production retained 28 exceptions (8,309 minutes).
+  V12 deployment and production performance verification are pending.
 - React authentication changes are merged into `develop` (PR #23). A complete browser
   check of that frontend revision on staging has been confirmed. Production has not been checked yet;
   do not infer it from the previously verified API-only production login.
@@ -244,6 +257,15 @@ committed REST cursor and a persistent coverage metadata change history.
 
 ## Build and Test Status
 
+- Issue #62 (2027-01-01): Release build passed with zero warnings/errors.
+  All 351 unit/adapter tests and 54 PostgreSQL integration tests passed (nine
+  focused tests and 45 regressions), with no skips. Flyway V12 migrate/validate
+  passed on disposable PostgreSQL 19.0. The synthetic 4.92-million-minute
+  benchmark measured 6.693 s cold, 0.335 s warm, 0.428 s after changing one month,
+  and 160 KiB total verification table/index storage. The new query used the
+  existing candle primary key without the legacy disk sort. Benchmark and test
+  containers were removed. See [measurements](verification-performance.md#local-benchmark-results-2027-01-01).
+
 - Issue #67 (2026-12-31): Release solution build passed with zero warnings and
   errors; all 351 unit/adapter tests passed. Flyway V11 migrate and validate
   passed on disposable PostgreSQL 19.0. The full integration run passed 51 of
@@ -252,8 +274,8 @@ committed REST cursor and a persistent coverage metadata change history.
   regression, all seven focused PostgreSQL tests passed on a new disposable
   database. Covered cases include partial failure, atomic rollback, missing
   candles and exceptions, delisting, isolation, manual corrections, no-op
-  replay and V10 upgrade. Both test containers were removed. V11 has not yet
-  been deployed on the VPS.
+  replay and V10 upgrade. Both test containers were removed. V11 was subsequently
+  deployed and verified on staging and production.
 
 - B09 (2026-12-30): Release build passed with zero warnings/errors. Three deterministic repair tests and two PostgreSQL repair tests passed using disposable PostgreSQL 19.0 and Flyway V8. All 380 .NET tests passed without skips against disposable PostgreSQL 19.0 with Flyway V8. The temporary container was removed. No live Binance repair or staging deployment was performed.
 
@@ -315,9 +337,9 @@ committed REST cursor and a persistent coverage metadata change history.
 
 ## Next Steps
 
-1. Deploy V11 and the updated CLI via Jenkins to staging. Verify coverage extension
-   and audit history with an existing documented series, then release to production.
-2. Observe the first committed production REST page and confirm the documented
-   boundary and the corresponding sync page audit. Run the full status report.
+1. Deploy V12 and the updated CLI via Jenkins to staging. Verify cold and incremental
+   status results, execution metadata and cache invalidation during REST sync.
+2. Release to production and compare full/incremental report times and metadata
+   relation sizes against the production baseline.
 3. Implement simulation handling of trading interruptions and unresolved gaps
    before expanding strategy evaluation capabilities.

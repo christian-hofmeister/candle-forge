@@ -1,6 +1,7 @@
 # Historical verification
 
-Run the read-only verification command after applying Flyway V7.
+Run the verification command after applying Flyway through V12. It is read-only
+with respect to market candles, coverage and ingestion/repair progress.
 
     CandleForge verify binance-spot BTCUSDT 60 2025-01-01T00:00:00Z 2025-02-01T00:00:00Z
 
@@ -31,8 +32,9 @@ history. See [REST synchronization](rest-sync.md#automatic-extension-of-document
 
 ## Findings and limits
 
-The adapter uses a read-only repeatable-read transaction and keyset pages of
-2,000 opening timestamps. It checks stored OHLC/volume, alignment, missing
+The adapter uses a read-only repeatable-read snapshot and bounded, series-keyed
+UTC-month scans, returning application pages of at most 2,000 opening timestamps.
+It checks stored OHLC/volume, alignment, missing
 expected intervals, duplicate stored identities and the database unique index.
 Candles in documented excluded intervals are reported as unexpected.
 Archive provenance references are reported separately. Overlapping work
@@ -40,6 +42,11 @@ referencing different content hashes at the same origin is flagged for review.
 This is a provenance ambiguity, and does not prove that candle values differ.
 Legacy writes and REST observations do not provide per-candle archive lineage.
 Source duplicates are not reconstructed from persisted rows.
+
+Explicit `verify` always scans the requested range and refreshes reusable facts
+when they do not displace broader valid coverage in the cache. `status` can reuse
+these facts. See [verification performance](verification-performance.md) for
+invalidation, recovery, storage bounds and benchmarking.
 
 Counts cover the entire requested range. Findings are capped at 1,000 entries
 and archive provenance at 1,000 entries, with omitted counts included. Missing

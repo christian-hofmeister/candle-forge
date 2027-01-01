@@ -1,7 +1,8 @@
 # Market data quality status
 
-Apply Flyway through V11 before deploying the current CLI. The status command reads the
+Apply Flyway through V12 before deploying the current CLI. The status command reads the
 database without updating candles, import progress, repair history or coverage.
+It persists compact verification facts and verification execution metadata.
 
 ```bash
 dotnet CandleForge.dll status binance-spot BTCUSDT 60
@@ -16,12 +17,14 @@ An explicit range uses aligned UTC boundaries and the exclusive end convention.
 Both modes report series-wide candle bounds and synchronization metadata.
 
 The JSON contains two sections, Verification and Progress, and derived quality fields.
-Verification is computed on demand in a read-only repeatable-read transaction
+Verification is computed on demand in a read-only repeatable-read snapshot
 with the metadata; its timestamp and market specify the snapshot scope. Findings
 are fresh at report time. A journal entry from an earlier run is historical
 evidence and must be interpreted using its report timestamp. Individual findings
-and provenance lists retain the B08 limits and omitted counts. Candle reads use
-pages of at most 2,000 identities, so scanning full history can take time.
+and provenance lists retain the B08 limits and omitted counts. V12 reuses valid
+monthly candle facts and scans changed or uncached ranges. Coverage, exceptions,
+archive anomalies, provenance and uniqueness metadata are reevaluated every run.
+See [verification performance](verification-performance.md).
 
 - Actual counts all stored rows in scope. Expected, Missing, Invalid, UnknownIntervals,
   ExcludedIntervals and Unexpected retain the B08 definitions.
@@ -41,6 +44,11 @@ pages of at most 2,000 identities, so scanning full history can take time.
   A Running record can remain after a forced process termination. No successful
   attempt is inferred for pre-V9 history. LastCommittedSyncPage provides the
   timestamp of the most recent committed page, including pre-V9 observations.
+- Verification.Execution reports Full or Incremental mode, scanned, reused and
+  invalidated months and the latest full/incremental verification scopes and times.
+  A full run refers to the requested range, which may be a daily verification.
+  Invalidated data is rescanned before reporting; FindingsState remains
+  FreshSnapshot for this consistent view.
 
 Exit codes are 0 for a clean verification without a stale cursor or unsuccessful
 latest attempt, 2 for unresolved quality or sync findings, and 1 for an execution
@@ -50,7 +58,7 @@ failure (130 for cancellation). Unknown sync history is explicit in the report.
 
 Install the environment-specific status service and timer from
 `deploy/systemd/staging` or `deploy/systemd/production` after the updated binary
-and V11 are deployed. Both run at 03:30 UTC, after the repair schedule.
+and V12 are deployed. Both run at 03:30 UTC, after the repair schedule.
 
 ```bash
 sudo systemctl daemon-reload

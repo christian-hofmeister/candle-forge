@@ -100,9 +100,10 @@ public sealed class VerifyHistoricalData(
             Add("ConflictingProvenance", market.Start, market.End, "Overlapping archive work references different revisions of the same origin.");
         if (!snapshot.UniqueIdentityEnforced)
             Add("UniquenessNotEnforced", market.Start, market.End, "The candle identity unique index is absent.");
+        var execution = await snapshot.CompleteAsync(verifiedAt, cancellationToken);
         return new(verifiedAt, market, snapshot.Coverage, snapshot.UniqueIdentityEnforced, actual, expected,
             missing, invalid, unknown, excluded, unexpected, snapshot.ProvenanceConflicts, snapshot.Provenance, snapshot.OmittedProvenance, findings, omitted)
-        { ArchiveAnomalies = snapshot.ArchiveAnomalies };
+        { ArchiveAnomalies = snapshot.ArchiveAnomalies, Execution = execution };
     }
 
     private static IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End, string Kind)> CoverageSegments(
