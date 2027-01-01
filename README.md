@@ -73,6 +73,12 @@ sign-out controls. Health and OpenAPI remain public.
 For login/logout development without deploying a feature branch, follow the
 [local HTTPS and Microsoft authentication setup](docs/local-authentication.md).
 
+## Development workflow
+
+- [Git branch flow and release management](docs/git-flow.md)
+- [Pull request workflow](docs/git-pr.md)
+- [Dependabot workflow](docs/git-dependabot.md)
+
 ## Continuous integration
 
 The [GitHub Actions workflow](docs/github-actions.md) validates pull requests and
