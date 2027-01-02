@@ -56,7 +56,10 @@ jobs:
           python3 ci/verify-test-results.py TestResults/unit/unit.trx
 
       - name: Deployment script tests
-        run: bash ci/test-deploy-web.sh
+        run: |
+          bash ci/test-deploy-web.sh
+          bash ci/test-deploy-market-data.sh
+          bash ci/test-market-data-systemd.sh
 
       - name: Install Flyway CLI
         run: |

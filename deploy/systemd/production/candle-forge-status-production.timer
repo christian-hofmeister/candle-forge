@@ -1,0 +1,10 @@
+[Unit]
+Description=Candle Forge Production daily market data quality report timer for registered series
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+Unit=candle-forge-status-production.service
+
+[Install]
+WantedBy=timers.target

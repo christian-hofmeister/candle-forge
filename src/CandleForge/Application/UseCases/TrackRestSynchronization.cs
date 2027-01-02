@@ -18,7 +18,14 @@ public sealed class TrackRestSynchronization(SynchronizeRestTail sync, ISyncAtte
     /// <param name="bootstrap">An optional bootstrap timestamp for the synchronization.</param>
     /// <param name="cancellationToken">A cancellation token for the operation.</param>
     /// <returns>The result of the synchronization attempt.</returns>
-    public async Task<SyncResult> ExecuteAsync(string instrument, DateTimeOffset? bootstrap, CancellationToken cancellationToken)
+    public Task<SyncResult> ExecuteAsync(string instrument, DateTimeOffset? bootstrap, CancellationToken cancellationToken) =>
+        ExecuteTrackedAsync(instrument, bootstrap, null, cancellationToken);
+
+    internal Task<SyncResult> ExecuteScheduledAsync(string instrument, DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+        ExecuteTrackedAsync(instrument, null, cutoff, cancellationToken);
+
+    private async Task<SyncResult> ExecuteTrackedAsync(string instrument, DateTimeOffset? bootstrap,
+        DateTimeOffset? scheduledCutoff, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var end = new DateTimeOffset(now.UtcTicks / TimeSpan.TicksPerMinute * TimeSpan.TicksPerMinute, TimeSpan.Zero);
@@ -28,7 +35,9 @@ public sealed class TrackRestSynchronization(SynchronizeRestTail sync, ISyncAtte
         var outcome = "Failed";
         try
         {
-            var result = await sync.ExecuteAsync(instrument, bootstrap, cancellationToken);
+            var result = scheduledCutoff is { } cutoff
+                ? await sync.ExecuteScheduledAsync(instrument, cutoff, cancellationToken)
+                : await sync.ExecuteAsync(instrument, bootstrap, cancellationToken);
             outcome = result.MissingIntervals > 0 ? "Unresolved" : "Succeeded";
             return result;
         }

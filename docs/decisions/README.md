@@ -20,6 +20,7 @@ Their dates indicate when the decision was documented as an ADR.
 | [ADR007](ADR007-verification-coverage-and-repair.md) | Historical verification, coverage and repair | Accepted |
 | [ADR008](ADR008-ci-cd-and-environment-separation.md) | Jenkins CI/CD and environment separation | Accepted |
 | [ADR009](ADR009-incremental-verification.md) | Incremental historical data verification | Accepted |
+| [ADR010](ADR010-hybrid-persistence-and-centralized-maintenance.md) | Hybrid persistence and centralized market data maintenance | Proposed |
 
 ## Recording a decision
 

@@ -12,7 +12,7 @@ time according to runner availability.
 
 | Ecosystem | Directory scope | Open version PR limit | Minor/patch groups |
 | --- | --- | ---: | --- |
-| NuGet | All five solution project directories, including the test worker and benchmark tool | 5 | ASP.NET Core / Microsoft.Extensions, PostgreSQL data storage, test tooling, code coverage |
+| NuGet | All five solution project directories, including the test worker and benchmark tool | 5 | ASP.NET Core / Microsoft.Extensions, PostgreSQL and EF Core data storage, test tooling, code coverage |
 | npm | `src/CandleForge.Admin` | 5 | React and its type declarations, frontend tooling |
 | GitHub Actions | Repository root (`/.github/workflows` is discovered automatically) | 3 | Action updates |
 

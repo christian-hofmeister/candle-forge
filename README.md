@@ -66,6 +66,18 @@ are planned in the [admin frontend roadmap](docs/admin-frontend.md).
 | --- | --- |
 | [![Signed-out React workspace with Microsoft sign-in and a responding API](docs/images/dashboard-user.png)](docs/images/dashboard-user.png) | [![Signed-in React workspace showing administrator access granted and API liveness](docs/images/dashboard-admin.png)](docs/images/dashboard-admin.png) |
 
+## Market data series management
+
+Flyway V13 introduces a PostgreSQL-backed Binance Spot series registry. The CLI
+supports registration, configuration, archive/REST onboarding, verification-based
+activation and disabling. See the [series onboarding guide](docs/market-series-onboarding.md)
+for existing-history adoption and safe initialization of new pairs. Centralized
+maintenance is available through `sync-all`, `verify-all`, `repair-all` and `status-all`.
+See the [batch maintenance guide](docs/market-series-maintenance.md#batch-commands)
+for configuration, scopes and exit codes. The central systemd services and timers
+are included in release artifacts for both environments; see the
+[installation, staging cutover and rollback procedure](docs/linux-market-data.md).
+
 ## Current development direction
 
 The next phase prioritizes reliable historical market data infrastructure, adding
@@ -75,7 +87,8 @@ and traffic protection are implemented alongside historical verification, repair
 incremental status reporting and Linux scheduling. Existing simulations, reports
 and web authentication are retained.
 
-See the [roadmap](docs/ROADMAP.md), [current status](docs/STATUS.md) and
+See the [roadmap](docs/ROADMAP.md), [implementation roadmap](docs/IMPLEMENTATION-ROADMAP.md),
+[current status](docs/STATUS.md) and
 [prioritized Binance backlog](docs/binance-backlog.md) before starting new work.
 
 ## Stack and structure
@@ -785,5 +798,5 @@ Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bound
 
 ### Linux scheduling (B10)
 
-See [Linux market data scheduling](docs/linux-market-data.md) for staging units,
-configuration and recovery procedures.
+See [Linux market data scheduling](docs/linux-market-data.md) for the central
+staging and production units, timer configuration, verification and rollback.

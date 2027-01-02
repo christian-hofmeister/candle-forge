@@ -15,7 +15,7 @@ Other branches and pull requests do not deploy. Both deployment targets run Flyw
 
 Provision a dedicated Linux agent labelled `candle-forge-linux` with:
 
-- Git, Bash, Python 3, tar, and standard Unix utilities.
+- Git, Bash, Python 3, tar, rsync, flock, systemd-analyze, and standard Unix utilities.
 - Node.js 26.x (at least 26.15.1) and npm 11.x (at least 11.21.3) on the agent's
   PATH, with registry access. The exact baseline is in `src/CandleForge.Admin/.nvmrc`.
 - The .NET SDK selected by `global.json`.
@@ -93,9 +93,12 @@ Unit and adapter tests run separately from
 PostgreSQL integration tests. Both produce TRX reports; empty selections, skipped
 tests, and failed tests fail CI.
 
-A separate deployment-script test stage runs `bash ci/test-deploy-web.sh`. Temporary
-fixtures and mocked tools verify staging/production ordering, migration and validation
-failures, credential isolation and preflight checks without touching live services.
+The deployment-script test stage runs `ci/test-deploy-web.sh`,
+`ci/test-deploy-market-data.sh` and `ci/test-market-data-systemd.sh`. Temporary
+fixtures, mocked tools and offline `systemd-analyze verify` check staging/production
+ordering, migration and validation failures, credentials, complete release artifacts,
+timer contracts, drain/resume guards and atomic release rollback. The live services
+and database configuration are not used by these tests.
 
 Integration tests use a fresh `postgres:19.0` container with a random password, an
 automatically assigned loopback port, and disposable storage. No `.env` file or Jenkins
@@ -269,7 +272,8 @@ check fails the build but does not undo files already deployed. No Nginx reload 
 ## Market-data deployment
 
 After web deployment (including Flyway), the same eligible build deploys the
-published CLI and the verification and repair scripts. The framework-dependent
+published CLI, verification and repair scripts, central/legacy service and timer
+templates, environment examples and maintenance timer helper. The framework-dependent
 package is portable; the VPS needs the matching .NET runtime. The agent runs
 locally on the VPS and needs no SSH or SCP credentials.
 
@@ -278,7 +282,10 @@ locally on the VPS and needs no SSH or SCP credentials.
 | `develop` | `/opt/candleforge-staging/market-data` | `/opt/candleforge-staging/market-data-releases` |
 | Eligible release tag | `/opt/candleforge-production/market-data` | `/opt/candleforge-production/market-data-releases` |
 
-The script copies into a new release directory, checks CLI help and atomically
+The package stage copies reviewed unit files under `systemd/staging` and
+`systemd/production` and the helper under `systemd/maintenance-timers.sh`.
+The deploy script checks the complete portable unit and wrapper set, copies into
+a new release directory, verifies all four batch commands in CLI help and atomically
 switches the active symlink. Previous releases are retained for manual rollback.
 Failed copies or checks leave the active link unchanged. Remove unused releases
 manually only after checking that no jobs use them. A running job may span a
@@ -290,6 +297,7 @@ committed migrations remain in place.
 
 Install the systemd units from the reviewed `deploy/systemd/staging` and
 `deploy/systemd/production` templates as described in [Linux scheduling](linux-market-data.md).
+Install from the active release after checking its COMMIT and matching environment.
 Unit files and environment secrets remain administrator-managed. Jenkins does not
 enable timers, run imports, or modify the environment files. Reinstall reviewed
 unit templates and run `systemctl daemon-reload` when units change.
@@ -347,5 +355,5 @@ and check that all stages pass, both test suites appear, and the release package
 downloadable. Confirm that a failing test or migration produces a failed build and
 that the disposable database is removed after failure or cancellation. Controller
 configuration and these live checks cannot be verified from the repository alone.
-Verify both deployment credential bindings and a successful V4 deployment on staging
+Verify both deployment credential bindings and a successful V13 deployment on staging
 before releasing a new production tag. Older release tags retain their original pipeline.

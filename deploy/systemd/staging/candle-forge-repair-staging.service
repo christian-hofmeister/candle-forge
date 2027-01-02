@@ -1,0 +1,24 @@
+[Unit]
+Description=Candle Forge Staging historical repair for registered series
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=candleforge-data
+Group=candleforge-data
+
+WorkingDirectory=/opt/candleforge-staging/market-data
+EnvironmentFile=/etc/candleforge-staging/market-data.env
+Environment=DOTNET_ROOT=/opt/dotnet/current
+
+ExecStart=/opt/dotnet/current/dotnet /opt/candleforge-staging/market-data/CandleForge.dll repair-all
+
+TimeoutStartSec=30min
+MemoryMax=512M
+CPUQuota=50%
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

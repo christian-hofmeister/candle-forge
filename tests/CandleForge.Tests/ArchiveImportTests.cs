@@ -155,6 +155,26 @@ public sealed class ArchiveImportTests
         Assert.Contains("ArgumentException", syntax.Error);
     }
 
+    [Fact]
+    public async Task SeriesHelpAndInvalidArgumentsDoNotRequireDatabaseAccess()
+    {
+        var help = await RunCli("series", "--help");
+        Assert.Equal(0, help.Exit);
+        Assert.Contains("series onboard SYMBOL", help.Output);
+        var missingEvidence = await RunCli("series", "add", "BTCUSDT", "--start", "2025-01-01T00:00:00Z");
+        Assert.Equal(1, missingEvidence.Exit);
+        Assert.Contains("--listed-at", missingEvidence.Error);
+        var invalidProvider = await RunCli("series", "show", "BTCUSDT", "--provider", "coinbase-advanced");
+        Assert.Equal(1, invalidProvider.Exit);
+        Assert.Contains("Binance Spot one-minute", invalidProvider.Error);
+        var invalidOption = await RunCli("series", "list", "--enable");
+        Assert.Equal(1, invalidOption.Exit);
+        Assert.Contains("series --help", invalidOption.Error);
+        var duplicate = await RunCli("series", "configure", "BTCUSDT", "--sync", "true", "--sync", "false");
+        Assert.Equal(1, duplicate.Exit);
+        Assert.Contains("unique named option", duplicate.Error);
+    }
+
     [Theory]
     [InlineData("Multiplexing=true")]
     [InlineData("Multiplexing=false")]

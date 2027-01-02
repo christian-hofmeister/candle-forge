@@ -1,6 +1,6 @@
 # Historical market data backlog: Binance Spot
 
-Status: B01–B09 implemented; B10 has passed staging deployment and sync validation; B11 implementation is pending PostgreSQL and staging validation.
+Status: B01–B11 implemented; BTCUSDT archive history, REST synchronization, four production timers and series-wide status reporting have been deployed. Centralized multi-series maintenance (#63) is in progress.
 Scope: [roadmap milestones 1–8](ROADMAP.md#12-development-roadmap). Preserve the
 Coinbase importer, existing PostgreSQL data, simulation configurations and snapshots.
 This document is a backlog, not a record of completed work or newly created GitHub issues.
@@ -22,8 +22,10 @@ Link issue numbers here when tasks are created and accepted.
 | B10 | Linux scheduling and restart recovery | 7 | B07, B08, B09 |
 | B11 | Series-wide status and data quality report | 8 | B08, B10 |
 
-B10 is in staging validation; B01–B09 contracts, storage, parsing, download,
-bulk persistence, resumable archive imports, REST sync, verification and repair are implemented.
+B01–B11 establish the existing pipeline. Issue #63 continues the phase gate by
+centralizing onboarding, operation scheduling and status across multiple series.
+See the [implementation roadmap](IMPLEMENTATION-ROADMAP.md#phase-1--data-infrastructure-p1)
+and [series maintenance plan](architecture/market-data-series-management-plan.md).
 See [recovery semantics](import-recovery.md). Keep each task reviewable and defer optimization
 until a representative baseline is measured on the target VPS.
 
@@ -132,8 +134,8 @@ Acceptance criteria:
 B02–B05 with exact-offset replay, lifecycle cleanup, completed-work reuse and shared
 session-affine PostgreSQL writer leases. Both Binance and legacy Coinbase use the
 series-lock protocol. See [commands, settings and outcomes](archive-import.md).
-Local monthly/daily fixtures and competing-process tests pass; live/full-history
-verification remains an operator step before scaling.
+Local monthly/daily fixtures and competing-process tests pass. The operator completed
+the full BTCUSDT production archive import; multi-series rollout remains pending.
 
 Acceptance criteria:
 
@@ -212,13 +214,13 @@ Acceptance criteria:
 
 See [historical repair](historical-repair.md) for the CLI and conflict policy.
 
-## B10 — Schedule the pipeline on Linux
+## B10 — Schedule the pipeline on Linux (implemented for BTCUSDT)
 
 Staging and production units are in `deploy/systemd/staging` and
 `deploy/systemd/production`. Shared scripts remain in `deploy/systemd`.
-The bounded sync recovery test passed using the original staging unit names.
-Migration to the named units, daily runs and documented coverage remain to be
-verified before production scheduling. See [Linux scheduling](linux-market-data.md).
+Named environment-specific units are deployed and the operator confirmed all four
+production timers enabled for BTCUSDT. Continue observing daily runs; centralized
+multi-series units and rollback tooling are implemented under #63, pending live cutover. See [Linux scheduling](linux-market-data.md).
 
 Acceptance criteria:
 
@@ -231,7 +233,11 @@ Acceptance criteria:
 - Document deployment/migrations, timer enablement, health inspection, failure handling
   and rollback on the VPS. Existing Jenkins web deployment is not evidence these jobs ran.
 
-## B11 — Report series-wide quality and progress
+## B11 — Report series-wide quality and progress (implemented)
+
+The status command and daily reporting timers are deployed. The operator confirmed
+production status output and later V12 incremental verification. See
+[market data quality status](market-data-status.md) and [STATUS.md](STATUS.md).
 
 Acceptance criteria:
 
@@ -251,8 +257,10 @@ interruption and replay while preserving Coinbase behavior. The phase gate is a
 documented unattended import/sync/verify/repair/status workflow across the configured
 series, with measured resource use and no falsely claimed complete coverage.
 
-New aggregation, strategies, parallel backtesting, admin business screens, LLM and
-machine-learning features remain outside this backlog. Update [STATUS.md](STATUS.md)
+Later work, including aggregation, WebSockets, trade-ledger/tax reporting, library
+evaluations and predictive modeling, is tracked once in the
+[deferred development backlog by milestone](ROADMAP.md#deferred-development-backlog-by-milestone).
+Update [STATUS.md](STATUS.md)
 after each completed task with actual verification and the next dependency-ready item.
 
 ## Provider references

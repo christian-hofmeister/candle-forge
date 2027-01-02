@@ -1,0 +1,10 @@
+[Unit]
+Description=Candle Forge Staging daily verification timer for registered series
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+Unit=candle-forge-verify-staging.service
+
+[Install]
+WantedBy=timers.target
