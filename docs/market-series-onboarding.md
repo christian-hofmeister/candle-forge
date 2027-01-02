@@ -2,7 +2,8 @@
 
 Issue #63 step 2 introduces the series CLI on top of the Flyway V13 registry.
 The existing single-series import, sync, verify, repair and status commands remain
-available. The centralized `*-all` scheduler and timer cutover are later steps.
+available. The centralized `*-all` scheduler and unit templates are implemented.
+See the [Linux installation and cutover guide](linux-market-data.md).
 Use the selected environment's existing `Database__ConnectionString` so staging
 and production registrations and evidence remain independent. Apply Flyway V13
 before using these commands.
@@ -23,7 +24,7 @@ and load its existing systemd environment file as described in the
 | `series configure SYMBOL [--sync true/false] [--verify true/false] [--repair true/false] [--status true/false]` | Change only the specified operations |
 | `series onboard SYMBOL --archive-until UTC --sync-start UTC` | Import and synchronize the managed range, then verify readiness while disabled |
 | `series enable SYMBOL [--accept-unresolved --note TEXT]` | Re-verify persisted range and activate if readiness permits |
-| `series disable SYMBOL` | Disable selection by the future scheduler, retaining all data and flags |
+| `series disable SYMBOL` | Disable selection by the scheduler, retaining all data and flags |
 
 Every symbol command accepts optional `--provider binance-spot` and `--interval 60`.
 Currently those are the only supported provider and interval. Supply UTC timestamps
@@ -34,10 +35,9 @@ unresolved quality/readiness, 1 indicates configuration or operational failure,
 4 indicates a bounded writer lock timeout and 130 means caller cancellation.
 
 The `series` commands update registry state and do not install or control systemd
-units. Existing per-symbol timers remain in place until the later cutover. Changing
-a flag or disabling a registry row does not stop an existing explicit CLI job or
-legacy timer. Once centralized scheduling is introduced, disabled rows/operations
-will be excluded from subsequent selection.
+units. The existing per-symbol timers remain in place until the operator cutover.
+Changing a flag or disabling a registry row excludes it from subsequent central
+selection; existing explicit CLI jobs and legacy timers retain their own lifecycle.
 
 ## Adopt existing BTCUSDT on production
 

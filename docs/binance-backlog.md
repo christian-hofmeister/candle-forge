@@ -220,7 +220,7 @@ Staging and production units are in `deploy/systemd/staging` and
 `deploy/systemd/production`. Shared scripts remain in `deploy/systemd`.
 Named environment-specific units are deployed and the operator confirmed all four
 production timers enabled for BTCUSDT. Continue observing daily runs; centralized
-multi-series timer cutover under #63 remains pending. See [Linux scheduling](linux-market-data.md).
+multi-series units and rollback tooling are implemented under #63, pending live cutover. See [Linux scheduling](linux-market-data.md).
 
 Acceptance criteria:
 

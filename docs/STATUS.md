@@ -5,8 +5,9 @@ Last updated: 2027-01-02
 ## Current Milestone
 
 Roadmap milestones **1–8: reliable historical market data infrastructure**. Issue #63
-steps 1–4 are implemented and locally verified on the feature branch; the next step is centralized
-systemd installation and staging verification. B11 status
+steps 1–4 are locally verified. Step 5 tooling is locally verified, including central systemd templates, release
+packaging, pause/drain/resume tooling and rollback documentation. The next gate
+is hosted CI and the live staging cutover/rollback checklist. B11 status
 and sync-attempt tracking were verified on staging. The operator deployed v0.2.2
 to production, completed the BTCUSDT archive import from August 2017 to December
 2026, resumed REST synchronization and enabled all four production timers.
@@ -29,6 +30,26 @@ Backend and Frontend jobs. Dependabot is active, and Npgsql 11 was merged into
 and verified on staging. Architecture Decision Records and the Git development and release workflow are documented.
 
 ## Completed
+
+- Issue #63, step 5 (unit templates, deployment integration and rollback tooling):
+  added four centralized oneshot services and matching persistent timers per
+  environment, preserving account, paths, schedules, resource limits and sandbox.
+  The release packages both unit sets, the existing legacy wrappers and the
+  `maintenance-timers.sh` helper. CLI deployment validates artifact completeness
+  and batch help before switching the active link. Jenkins and GitHub Backend CI
+  run the new deployment and offline systemd/rollback tests. The helper pauses and
+  drains existing jobs and guards resume against enabled/active/queued opposing
+  units. See [installation and cutover](linux-market-data.md).
+  Release solution build passed with zero warnings/errors; Flyway V13 migrate and
+  validate passed against disposable PostgreSQL 19.0. All 434 .NET tests passed
+  with no skips or failures, and the container was removed. All 11 existing web
+  deployment scenarios plus new market-data packaging, failure isolation and
+  symlink rollback tests passed in Ubuntu. All 16 central units passed offline
+  systemd verification and calendar checks; real systemctl enable/disable in an
+  isolated filesystem verified indirect template detection, and mocked drain/resume
+  tests passed for both environments. A real CLI publish/package smoke test
+  verified 32 unit files, the helper and all batch commands. Actual VPS installation,
+  Jenkins/hosted CI and the staging two-series rollback rehearsal remain pending.
 
 - Issue #63, step 4 (operation adapters and batch CLI): `sync-all`, `verify-all`,
   `repair-all` and `status-all` use the existing bounded scheduler and Npgsql
@@ -508,12 +529,12 @@ The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHu
 issues by development phase, priority, dependencies and release checkpoints. It
 records the proposed delivery sequence, with issue #63 as the current next task.
 
-Issue #63 steps 1–4 are implemented and locally verified. See the [series registry and maintenance
+Issue #63 steps 1–4 and the step 5 deployment tooling are implemented and locally verified. See the [series registry and maintenance
 plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
 use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
-and rollback. Next complete step 5, installing the four centralized systemd units,
-verifying two series on staging and exercising the rollback procedure.
+and rollback. Next verify step 5 on staging with two series, four centralized timers, recovery
+and a rollback rehearsal. Review ADR010 and final documentation after live acceptance.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.

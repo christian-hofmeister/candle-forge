@@ -2,8 +2,9 @@
 
 Issue #63 steps 3–4 implement a bounded scheduler, durable latest-attempt state
 using the existing V13 registry, operation adapters and four batch CLI entry
-points. The systemd cutover follows in step 5. Existing explicit single-series
-commands and per-symbol timers retain their current behavior.
+points. Step 5 provides the central systemd templates, deployment integration and
+[staging cutover/rollback procedure](linux-market-data.md). Existing explicit
+single-series commands and per-symbol timers are available during rollout.
 
 ## Application boundary
 

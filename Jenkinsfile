@@ -30,6 +30,7 @@ pipeline {
                     dotnet --version
                     flyway -v
                     python3 --version
+                    command -v systemd-analyze rsync flock > /dev/null
                     echo "Frontend Node.js baseline: $(cat src/CandleForge.Admin/.nvmrc)"
                     node --version
                     npm --version
@@ -73,7 +74,7 @@ pipeline {
         }
         stage('Deployment script tests') {
             steps {
-                sh 'bash ci/test-deploy-web.sh'
+                sh 'bash ci/test-deploy-web.sh && bash ci/test-deploy-market-data.sh && bash ci/test-market-data-systemd.sh'
             }
         }
         stage('PostgreSQL integration tests') {
@@ -90,7 +91,7 @@ pipeline {
                     commit=$(git rev-parse HEAD)
                     dotnet publish src/CandleForge/CandleForge.csproj --configuration Release \
                         --no-restore --self-contained false --output artifacts/publish
-                    cp deploy/systemd/verify-window.sh deploy/systemd/repair-window.py artifacts/publish/
+                    bash ci/package-market-data.sh
                     printf '%s\\n' "$commit" > artifacts/publish/COMMIT
                     tar -czf "artifacts/candle-forge-${commit}.tar.gz" -C artifacts/publish .
                 '''

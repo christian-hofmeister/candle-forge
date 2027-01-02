@@ -289,7 +289,7 @@ GitHub issue delivery phases, priorities and dependencies.
 | 4 | Persistent checkpoints and recovery | Atomic checkpoints, source-record replay and shared writer protection implemented |
 | 5 | Automated data validation | Persisted verification and incremental verification facts deployed; coverage exceptions retained |
 | 6 | Automatic gap repair | Bounded REST repair and re-verification implemented; unresolved gaps remain explicit |
-| 7 | Linux deployment and scheduling | Four timers enabled in production; centralized multi-series scheduling (#63) pending rollout |
+| 7 | Linux deployment and scheduling | Four legacy timers enabled in production; centralized multi-series scheduling tooling (#63) implemented, live cutover pending |
 | 8 | Data quality reporting | Series-wide coverage, freshness and sync outcome reports deployed; incremental verification verified |
 | 9 | Candle aggregation | Not implemented |
 | 10 | Market data providers and WebSockets | Coinbase and Binance baseline; streaming and additional providers deferred |

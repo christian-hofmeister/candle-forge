@@ -1,6 +1,6 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | In progress (steps 1–4 locally verified; timer cutover pending)<br>
+**Status** | In progress (steps 1–4 and step 5 tooling locally verified; live rollout pending)<br>
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
@@ -363,7 +363,7 @@ accumulate all series' full reports in memory or log credentials.
 
 ## 6. Deployment and cutover
 
-Provide four services and four timers per environment. Proposed unit names use
+Four services and four timers per environment are included in each release artifact. Unit names use
 the established convention without an instance suffix:
 
 | Operation | Production timer | Schedule UTC |
@@ -376,9 +376,11 @@ the established convention without an instance suffix:
 Staging substitutes `-staging`. Each corresponding oneshot service executes the
 new `*-all` command with existing environment files, working directory, account,
 .NET runtime, sandbox and resource limits. Keep `Persistent=true` daily behavior
-and templates during migration/rollback. No new secrets or host paths. Update
-Jenkins/deployment artifact checks when needed. The current deployment script
-publishes the shared legacy wrapper scripts, so keep them available for rollback.
+and templates during migration/rollback. The package checks require both unit sets,
+the shared legacy wrappers and the guarded maintenance-timer helper. Existing
+environment paths and secrets remain administrator-managed. See the
+[Linux scheduling guide](../linux-market-data.md) for installation, acceptance
+evidence and rollback.
 
 ### Staging first
 
@@ -423,8 +425,8 @@ service success and cursor progress. Test rollback on staging before production.
 | 1 (complete) | V13 migration + stable EF Core package compatibility + scoped registry infrastructure | Fresh Flyway migrate/validate and populated V12 upgrade passed. Four focused registry integration tests and 411 total .NET tests passed. |
 | 2 (complete) | Registry CLI, lifecycle and readiness/onboarding | Six focused CLI/PostgreSQL tests passed, existing BTCUSDT adoption preserved data and checkpoints, onboarding resumed safely, invalid activation and missing evidence rejected. All 417 .NET regressions passed. |
 | 3 (complete) | Operation lease/progress persistence and sequential scheduler | Twelve focused scheduler tests passed, including concurrent operations, fair ordering, budgets, failure isolation, cancellation, interrupted recovery and fenced metadata updates. All 429 .NET regressions passed. |
-| 4 | `sync-all`, `verify-all`, `repair-all`, `status-all` | Existing use cases invoked with correct scopes/exit classes; two-series tests; no data-intensive EF tracking or changed single commands |
-| 5 | Configuration, units, deployment docs and release integration | Existing CI and deployment tests; verify units; rollback and staging two-series manual/automatic verification |
+| 4 (complete) | `sync-all`, `verify-all`, `repair-all`, `status-all` | Existing use cases invoked with correct scopes/exit classes; two-series tests; no data-intensive EF tracking or changed single commands |
+| 5 (tooling locally verified; live verification pending) | Configuration, units, deployment docs and release integration | Offline systemd verification, packaging and rollback tests; hosted CI and staging two-series manual/automatic verification pending |
 | 6 | ADR acceptance and final documentation | Update schema/architecture diagrams as needed, README, scheduling guide, backlog and STATUS with actual results |
 
 ### Test matrix

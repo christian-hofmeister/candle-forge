@@ -7,7 +7,7 @@ must pass before merging.
 
 | Job | Verification |
 | --- | --- |
-| Backend | .NET restore and Release solution build, unit/adapter tests, mocked deployment-script tests, Flyway migration/validation and PostgreSQL integration tests |
+| Backend | .NET restore and Release solution build, unit/adapter tests, deployment, systemd unit and rollback tests, Flyway migration/validation and PostgreSQL integration tests |
 | Frontend | Locked npm install, Node tests, TypeScript checking and Vite production build |
 
 The backend uses the SDK declared in `global.json`, and the frontend uses Node
@@ -58,7 +58,8 @@ Repository settings are configured separately from the workflow. See
 ## Run the same checks locally
 
 On a Linux development environment with the repository .NET SDK, Node.js 26.15.1
-or compatible newer 26.x, npm 11.21.3 or compatible newer 11.x, Python 3, Flyway and Docker:
+or compatible newer 26.x, npm 11.21.3 or compatible newer 11.x, Python 3, Flyway,
+Docker, rsync, flock and systemd-analyze:
 
 ```bash
 dotnet restore CandleForge.slnx
@@ -68,6 +69,8 @@ dotnet test CandleForge.slnx --configuration Release --no-build \
   --logger 'trx;LogFileName=unit.trx' --results-directory TestResults/unit
 python3 ci/verify-test-results.py TestResults/unit/unit.trx
 bash ci/test-deploy-web.sh
+bash ci/test-deploy-market-data.sh
+bash ci/test-market-data-systemd.sh
 bash ci/test-postgres.sh
 
 cd src/CandleForge.Admin

@@ -74,7 +74,9 @@ activation and disabling. See the [series onboarding guide](docs/market-series-o
 for existing-history adoption and safe initialization of new pairs. Centralized
 maintenance is available through `sync-all`, `verify-all`, `repair-all` and `status-all`.
 See the [batch maintenance guide](docs/market-series-maintenance.md#batch-commands)
-for configuration, scopes and exit codes. The systemd timer cutover is the next step.
+for configuration, scopes and exit codes. The central systemd services and timers
+are included in release artifacts for both environments; see the
+[installation, staging cutover and rollback procedure](docs/linux-market-data.md).
 
 ## Current development direction
 
@@ -796,5 +798,5 @@ Apply Flyway V8 and see [historical repair](docs/historical-repair.md) for bound
 
 ### Linux scheduling (B10)
 
-See [Linux market data scheduling](docs/linux-market-data.md) for staging units,
-configuration and recovery procedures.
+See [Linux market data scheduling](docs/linux-market-data.md) for the central
+staging and production units, timer configuration, verification and rollback.

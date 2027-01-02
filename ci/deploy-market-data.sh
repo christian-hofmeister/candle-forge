@@ -14,9 +14,25 @@ artifact=artifacts/publish
 for tool in rsync flock dotnet; do
     command -v "$tool" > /dev/null
 done
-for file in CandleForge.dll CandleForge.runtimeconfig.json COMMIT verify-window.sh repair-window.py; do
+for file in CandleForge.dll CandleForge.runtimeconfig.json COMMIT verify-window.sh repair-window.py systemd/maintenance-timers.sh; do
     if [[ ! -s "$artifact/$file" ]]; then
         echo "Missing market-data artifact: $file" >&2
+        exit 1
+    fi
+done
+# Require a complete portable unit set, including the legacy rollback templates.
+for environment in staging production; do
+    for operation in sync verify repair status; do
+        for suffix in .service .timer @.service @.timer; do
+            file="systemd/$environment/candle-forge-$operation-$environment$suffix"
+            if [[ ! -s "$artifact/$file" ]]; then
+                echo "Missing market-data artifact: $file" >&2
+                exit 1
+            fi
+        done
+    done
+    if [[ ! -s "$artifact/systemd/$environment/market-data.env.example" ]]; then
+        echo "Missing market-data configuration example for $environment" >&2
         exit 1
     fi
 done
@@ -39,7 +55,13 @@ release=$(mktemp -d "$releases/${commit}-XXXXXX")
 rsync -a --no-owner --no-group --chmod=D755,F644 "$artifact/" "$release/"
 chmod 755 "$release"
 # Help does not connect to the database or import data.
-dotnet "$release/CandleForge.dll" --help > /dev/null
+help=$(dotnet "$release/CandleForge.dll" --help)
+for operation in sync verify repair status; do
+    if ! grep -Fq "$operation-all" <<< "$help"; then
+        echo "Market-data CLI is missing $operation-all." >&2
+        exit 1
+    fi
+done
 link_dir=$(mktemp -d "$base/.market-data-link-XXXXXX")
 ln -s "$release" "$link_dir/current"
 mv -Tf "$link_dir/current" "$destination"
