@@ -1,6 +1,6 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | In progress (steps 1–4 and step 5 tooling locally verified; live rollout pending)<br>
+**Status** | In progress (steps 1–4 and step 5 tooling locally verified; live rollout pending)
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
