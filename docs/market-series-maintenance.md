@@ -1,9 +1,9 @@
 # Central market data maintenance orchestration
 
-Issue #63 step 3 introduces a bounded scheduler and durable latest-attempt state
-using the existing V13 registry. The operation adapters and `*-all` CLI entry
-points follow in step 4, with the systemd cutover in step 5. Existing explicit
-single-series commands and per-symbol timers retain their current behavior.
+Issue #63 steps 3–4 implement a bounded scheduler, durable latest-attempt state
+using the existing V13 registry, operation adapters and four batch CLI entry
+points. The systemd cutover follows in step 5. Existing explicit single-series
+commands and per-symbol timers retain their current behavior.
 
 ## Application boundary
 
@@ -84,7 +84,7 @@ One run captures a completed-minute cutoff and the previous-day UTC window once.
 Daily windows are clipped to the registered requested baseline. Status uses the
 managed baseline and completed cutoff. An empty non-sync window completes as
 NoWork without invoking a child. Sync receives the common completed cutoff and
-persisted cursor; its actual page scope and child exit mapping belong to step 4.
+persisted cursor. The actual overlap/page range is recorded after successful execution.
 
 The scheduler starts the global budget before acquisition, and a child budget
 before executing each claimed series. The budget and ownership token are linked
@@ -114,14 +114,45 @@ a worker has no concurrent series within an operation.
 - `Maintenance__OperationLockPollInterval` defaults to `00:00:00.200`.
 - `Maintenance__HeartbeatInterval` defaults to `00:00:05`.
 - `Maintenance__CleanupTimeout` defaults to `00:00:10`.
-- `Maintenance__VerifyMinutes` defaults to `1440` (valid `1`–`10080`). The later
-  batch CLI will preserve the existing daily-window environment contract.
+- `Maintenance__VerifyMinutes` defaults to `1440` (valid `1`–`10080`). The legacy
+  `VERIFY_MINUTES` environment variable is used when the typed setting is absent.
 - Override budgets using, for example, `Maintenance__Sync__Job` and
   `Maintenance__Sync__PerSeries`.
 
 Settings require positive ordered budgets and reserve cleanup/unlock slack below
 the existing hard service timeouts. The global budget also limits lock acquisition.
-There is no new database migration or index for step 3.
+There is no new database migration or index for steps 3–4.
+
+## Batch commands
+
+Run against a Flyway V13 database after registering, onboarding and enabling the
+intended series. Each command selects the enabled flag for its own operation.
+
+```powershell
+dotnet run --project src/CandleForge -- sync-all
+dotnet run --project src/CandleForge -- verify-all
+dotnet run --project src/CandleForge -- repair-all
+dotnet run --project src/CandleForge -- status-all
+```
+
+| Command | Scope and behavior |
+| --- | --- |
+| `sync-all` | Captured completed-minute cutoff, committed cursor reloaded under the existing writer lease, configured overlap and page size. Ignores `RestSync:BootstrapStart`; missing progress fails, a cursor already at or beyond the captured cutoff needs no work when it is within completed time. |
+| `verify-all` | Fresh verification of the previous UTC daily window, clipped to the registered requested baseline. |
+| `repair-all` | Fresh daily verification, confirmed Missing findings only, batches of at most 1000 minutes, invalid replacement disabled. Skips all repair when findings are truncated. Re-verifies the daily window and reports residual quality, conflicts and unavailable responses. |
+| `status-all` | Explicit managed scope from requested baseline to captured completed-minute cutoff, with existing incremental month-cache reuse. |
+
+`verify-all` and `repair-all` use `[UTC midnight - VerifyMinutes, UTC midnight)`
+with the same end for every selected instrument. Empty ranges are NoWork.
+Historical gaps outside the daily window remain visible in status and can be
+repaired explicitly. Current single-series commands and the legacy timer scripts
+remain available for manual operations and rollback.
+
+The CLI prints a compact batch JSON object to stdout. Structured logs on stderr
+include per-series outcomes and labeled individual verification/status reports;
+repair additionally logs the before, per-batch and residual reports. Complete
+reports are released after each series. Exit codes and compact counters are
+persisted through the scheduler's existing maintenance metadata.
 
 ## Batch results
 

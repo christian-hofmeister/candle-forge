@@ -72,7 +72,9 @@ Flyway V13 introduces a PostgreSQL-backed Binance Spot series registry. The CLI
 supports registration, configuration, archive/REST onboarding, verification-based
 activation and disabling. See the [series onboarding guide](docs/market-series-onboarding.md)
 for existing-history adoption and safe initialization of new pairs. Centralized
-maintenance timers are the next implementation phase.
+maintenance is available through `sync-all`, `verify-all`, `repair-all` and `status-all`.
+See the [batch maintenance guide](docs/market-series-maintenance.md#batch-commands)
+for configuration, scopes and exit codes. The systemd timer cutover is the next step.
 
 ## Current development direction
 

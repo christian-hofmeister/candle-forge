@@ -1,6 +1,6 @@
 # Issue #63 – Market data series registry and scheduled maintenance plan
 
-**Status** | In progress (steps 1–3 locally verified)<br>
+**Status** | In progress (steps 1–4 locally verified; timer cutover pending)<br>
 **Scope** | [Issue #63](https://github.com/christian-hofmeister/candle-forge/issues/63), historical market data milestones 4–8  
 **Current baseline** | Flyway V12, .NET 11, Npgsql 11, Binance Spot one-minute data, independent staging and production databases
 
@@ -240,7 +240,7 @@ history/cursor with operator confirmation, even when the listing date is earlier
 
 See [implemented scheduler orchestration](../market-series-maintenance.md) for
 step 3, including the lease-owned metadata session, outcome persistence, budgets
-and cancellation. Operation adapters and CLI integration follow in step 4.
+and cancellation. Step 4 adds the existing operation adapters and batch CLI integration.
 
 One invocation handles one operation. Select Ready + enabled + operation-enabled
 series from the target database. A missing persisted initialization row on a

@@ -1,10 +1,12 @@
 # Candle Forge – Project Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Current Milestone
 
-Roadmap milestones **1–8: reliable historical market data infrastructure**. B11 status
+Roadmap milestones **1–8: reliable historical market data infrastructure**. Issue #63
+steps 1–4 are implemented and locally verified on the feature branch; the next step is centralized
+systemd installation and staging verification. B11 status
 and sync-attempt tracking were verified on staging. The operator deployed v0.2.2
 to production, completed the BTCUSDT archive import from August 2017 to December
 2026, resumed REST synchronization and enabled all four production timers.
@@ -28,23 +30,40 @@ and verified on staging. Architecture Decision Records and the Git development a
 
 ## Completed
 
+- Issue #63, step 4 (operation adapters and batch CLI): `sync-all`, `verify-all`,
+  `repair-all` and `status-all` use the existing bounded scheduler and Npgsql
+  market-data operations. Scheduled REST uses the captured cutoff and persisted
+  progress, bypassing bootstrap configuration; daily verification/repair windows
+  are clipped to the registered baseline. Repair processes complete confirmed
+  Missing findings in bounded batches without replacing invalid candles and
+  reports residual quality. Status uses the explicit managed scope and existing
+  incremental verification cache. Batch JSON, labeled journal reports and durable
+  per-series outcome summaries are available. See [market series maintenance](market-series-maintenance.md).
+  Fresh Flyway V13 migrate and validate passed against disposable PostgreSQL 19.0.
+  The full suite passed all 433 tests before the final cutoff and configuration
+  regression additions. The final Release build passed with zero warnings/errors;
+  all 70 selected scheduler, synchronization, verification and repair regressions
+  passed with no skips or failures, including the five step-4 integration tests.
+  The disposable container was removed. Step 4 requires no schema migration;
+  staging deployment and timer cutover remain pending.
+
 - Issue #63, step 3 (scheduler foundation): implemented sequential fair operation
   selection, database-scoped advisory leases, heartbeat ownership, short fenced EF
   metadata transactions, durable outcomes, bounded dispatch/child/cleanup budgets
   and cancellation/failure isolation. See [market series maintenance](market-series-maintenance.md).
   Release build passed with zero warnings/errors. Fresh Flyway V13 migrate and validate passed. All twelve focused scheduler tests passed, including concurrent operations, process interruption and session loss. All 429 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed.
-  The actual operation adapters, batch CLI and timer cutover remain pending.
+  The operation adapters and CLI are delivered in step 4; timer cutover remains pending.
 
 - Issue #63, step 2 (CLI/onboarding): added series registration, listing, show,
   configuration, explicit archive/REST onboarding, verification-based activation
-  and disabling. Existing coverage and progress are preserved on adoption. See [series onboarding](market-series-onboarding.md). Release build passed with zero warnings/errors. Fresh Flyway V13 migrate/validate and all six new tests passed, including CLI execution, archive interruption and resume, REST checkpoint reuse, activation and acknowledgement policies. All 417 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed. Centralized scheduling and timer cutover remain pending.
+  and disabling. Existing coverage and progress are preserved on adoption. See [series onboarding](market-series-onboarding.md). Release build passed with zero warnings/errors. Fresh Flyway V13 migrate/validate and all six new tests passed, including CLI execution, archive interruption and resume, REST checkpoint reuse, activation and acknowledgement policies. All 417 .NET tests passed with no skips or failures. The disposable PostgreSQL container was removed. Centralized scheduling is delivered in steps 3–4; timer cutover remains pending.
 
 - Issue #63, step 1 (persistence foundation only): additive Flyway V13 adds the
   provider-aware registry and bounded latest maintenance state. EF Core and EF
   Core Relational 11.0.1 with Npgsql EF provider 11.0.0 restore with Npgsql 11.0.0.
   Scoped EF metadata adapters share the existing Npgsql data source and retain
   Flyway migration ownership. See [market series persistence](market-series-persistence.md).
-  Release solution build succeeded with zero warnings and errors. Fresh PostgreSQL 19.0 Flyway migrate/validate and populated V12 upgrade passed. All four focused registry integration tests passed, followed by all 411 .NET tests with no skips or failures. The disposable container was removed. Scheduler and deployment steps remain pending.
+  Release solution build succeeded with zero warnings and errors. Fresh PostgreSQL 19.0 Flyway migrate/validate and populated V12 upgrade passed. All four focused registry integration tests passed, followed by all 411 .NET tests with no skips or failures. The disposable container was removed. Scheduler and batch CLI are delivered in steps 3–4; deployment remains pending.
 
 - Issue #70: enhanced the README with project highlights, CI and release-tag badges,
   production performance metrics, five supplied screenshots, and a persisted
@@ -489,11 +508,12 @@ The [implementation roadmap](IMPLEMENTATION-ROADMAP.md) organizes the open GitHu
 issues by development phase, priority, dependencies and release checkpoints. It
 records the proposed delivery sequence, with issue #63 as the current next task.
 
-Issue #63 steps 1–3 are implemented and locally verified. See the [series registry and maintenance
+Issue #63 steps 1–4 are implemented and locally verified. See the [series registry and maintenance
 plan](architecture/market-data-series-management-plan.md) and [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 The plan covers additive Flyway schema, EF Core metadata persistence, existing Npgsql
 use cases, onboarding and adoption, bounded scheduling, verification, staging cutover
-and rollback. Next implement the existing market operation adapters and the four batch CLI commands in step 4.
+and rollback. Next complete step 5, installing the four centralized systemd units,
+verifying two series on staging and exercising the rollback procedure.
 
 1. Include the staging-verified Node.js 26 and Npgsql 11 upgrades in the next
    production release.

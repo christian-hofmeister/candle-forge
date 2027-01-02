@@ -274,12 +274,18 @@ public sealed partial class PostgresTests
         }
     }
 
-    private static async Task<(int Exit, string Output, string Error)> RunSeriesCli(NpgsqlDataSource source, params string[] args)
+    private static Task<(int Exit, string Output, string Error)> RunSeriesCli(NpgsqlDataSource source, params string[] args) =>
+        RunMarketCli(source, ["series", .. args]);
+
+    private static Task<(int Exit, string Output, string Error)> RunMarketCli(NpgsqlDataSource source, params string[] args) =>
+        RunMarketCli(source, args, null);
+
+    private static async Task<(int Exit, string Output, string Error)> RunMarketCli(NpgsqlDataSource source, string[] args,
+        IReadOnlyDictionary<string, string?>? environment)
     {
         var info = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true };
         info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "TestWorker", "CandleForge.dll"));
-        info.ArgumentList.Add("series");
         foreach (var argument in args) info.ArgumentList.Add(argument);
         // A data source may redact the password from its public connection string after opening.
         var settings = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("CANDLE_FORGE_TEST_DATABASE")!)
@@ -289,7 +295,15 @@ public sealed partial class PostgresTests
         info.Environment["Database__ConnectionString"] = settings.ConnectionString;
         info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         info.Environment["DOTNET_NOLOGO"] = "1";
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start series CLI fixture.");
+        if (environment is not null)
+        {
+            foreach (var (name, value) in environment)
+            {
+                if (value is null) info.Environment.Remove(name);
+                else info.Environment[name] = value;
+            }
+        }
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start market CLI fixture.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30)); }

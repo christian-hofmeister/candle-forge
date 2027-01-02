@@ -24,6 +24,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("       CandleForge verify PROVIDER INSTRUMENT INTERVAL_SECONDS START_UTC END_UTC");
     Console.WriteLine("       CandleForge status PROVIDER INSTRUMENT INTERVAL_SECONDS [START_UTC END_UTC]");
     Console.WriteLine("       CandleForge repair SYMBOL START_UTC END_UTC [--replace-invalid] (Binance Spot, max 1000 minutes)");
+    Console.WriteLine("       CandleForge sync-all | verify-all | repair-all | status-all");
     Console.WriteLine("       CandleForge check-db");
     Console.WriteLine("       CandleForge series --help");
     Console.WriteLine("       CandleForge simulate CONFIGURATION_JSON (see simulation.example.json)");
@@ -43,6 +44,14 @@ if (args is ["series", "--help" or "-h"])
 try
 {
     var seriesCommand = args[0] == "series" ? SeriesCommand.Parse(args) : null;
+    MaintenanceOperation? maintenance = args.Length == 1 ? args[0] switch
+    {
+        "sync-all" => MaintenanceOperation.Sync,
+        "verify-all" => MaintenanceOperation.Verify,
+        "repair-all" => MaintenanceOperation.Repair,
+        "status-all" => MaintenanceOperation.Status,
+        _ => null
+    } : null;
     var repair = args[0] == "repair" && (args.Length == 4 || args.Length == 5 && args[4] == "--replace-invalid");
     var verify = args[0] == "verify" && args.Length == 6;
     var status = args[0] == "status" && args.Length is 4 or 6;
@@ -51,13 +60,13 @@ try
     var report = args[0] == "report" && args.Length == 2;
     var archiveImport = args[0] == "import-archive" && args.Length is 2 or 4;
     var sync = args[0] == "sync" && args.Length is 2 or 3;
-    if (seriesCommand is null && !checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && !status && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
+    if (seriesCommand is null && maintenance is null && !checkDatabase && !simulate && !report && !archiveImport && !sync && !verify && !repair && !status && (args[0] != "import" || (args.Length != 5 && (args.Length != 7 || args[5] != "--provider"))))
         throw new ArgumentException("Invalid arguments. Use --help for usage.");
 
     var reportRunId = report ? Guid.Parse(args[1]) : Guid.Empty;
     var repairRequest = repair ? new ImportRequest(args[1], 60, ParseUtc(args[2]), ParseUtc(args[3]), MarketProviders.BinanceSpot) : null;
     var verificationRequest = verify ? new ImportRequest(args[2], int.Parse(args[3], CultureInfo.InvariantCulture), ParseUtc(args[4]), ParseUtc(args[5]), args[1]) : null;
-    var request = seriesCommand is not null || checkDatabase || simulate || report || archiveImport || sync || verify || repair || status ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
+    var request = seriesCommand is not null || maintenance is not null || checkDatabase || simulate || report || archiveImport || sync || verify || repair || status ? null : new ImportRequest(args[1], int.Parse(args[2], CultureInfo.InvariantCulture), ParseUtc(args[3]), ParseUtc(args[4]), args.Length == 7 ? args[6] : MarketProviders.Coinbase);
     var syncStart = sync && args.Length == 3 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveStart = archiveImport && args.Length == 4 ? ParseUtc(args[2]) : (DateTimeOffset?)null;
     var archiveEnd = archiveImport && args.Length == 4 ? ParseUtc(args[3]) : (DateTimeOffset?)null;
@@ -65,8 +74,8 @@ try
     if (request?.Provider == MarketProviders.BinanceSpot && request.IntervalSeconds != 60)
         throw new ArgumentException("Binance archive imports support one-minute candles only.");
     var builder = Host.CreateApplicationBuilder();
-    if (verify || repair || status || seriesCommand is not null) builder.Logging.ClearProviders();
-    if (repair || seriesCommand is not null) builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+    if (verify || repair || status || seriesCommand is not null || maintenance is not null) builder.Logging.ClearProviders();
+    if (repair || seriesCommand is not null || maintenance is not null) builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Services.AddOptions<DatabaseOptions>().Bind(builder.Configuration.GetSection("Database"))
         .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Set Database__ConnectionString.")
         .ValidateOnStart();
@@ -81,6 +90,11 @@ try
         .Validate(options => options.IsValid(), "Invalid market maintenance budgets or operation lease settings.");
     builder.Services.AddSingleton<IMarketMaintenanceOperationLock, PostgresMarketMaintenanceLock>();
     builder.Services.AddTransient<RunMarketMaintenance>();
+    builder.Services.AddTransient<IMarketMaintenanceExecutor, ExecuteMarketMaintenance>();
+    if (maintenance is not null && builder.Configuration["Maintenance:VerifyMinutes"] is null &&
+        builder.Configuration["VERIFY_MINUTES"] is { Length: > 0 } verifyMinutes)
+        builder.Services.PostConfigure<MarketMaintenanceOptions>(options =>
+            options.VerifyMinutes = int.Parse(verifyMinutes, CultureInfo.InvariantCulture));
     builder.Services.AddOptions<RestSyncOptions>().Bind(builder.Configuration.GetSection("RestSync"))
         .Validate(options => options.IsValid(), "Invalid RestSync settings.").ValidateOnStart();
     builder.Services.AddOptions<ThrottleOptions>().Bind(builder.Configuration.GetSection("Throttle"))
@@ -153,6 +167,14 @@ try
         {
             await using var scope = host.Services.CreateAsyncScope();
             exitCode = await scope.ServiceProvider.GetRequiredService<SeriesCli>().ExecuteAsync(seriesCommand, lifetime.ApplicationStopping);
+        }
+        else if (maintenance is { } operation)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var result = await scope.ServiceProvider.GetRequiredService<RunMarketMaintenance>().ExecuteAsync(operation,
+                scope.ServiceProvider.GetRequiredService<IMarketMaintenanceExecutor>(), lifetime.ApplicationStopping);
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));
+            exitCode = result.ExitCode;
         }
         else if (checkDatabase)
         {

@@ -1,6 +1,6 @@
 # Candle Forge – Implementation Roadmap
 
-Last reviewed: 2027-01-01. This is the current delivery order for open GitHub
+Last reviewed: 2027-01-02. This is the current delivery order for open GitHub
 issues. The [project roadmap](ROADMAP.md) defines the long-term product direction,
 and [project status](STATUS.md) records implemented and verified functionality.
 GitHub remains the authoritative source for issue state, acceptance criteria and
@@ -31,7 +31,8 @@ resource usage and safe deployments.
 | 2 | [#48 – Automate Market Data Release Retention and Cleanup](https://github.com/christian-hofmeister/candle-forge/issues/48) | Bound deployment artifact retention on the VPS and preserve active releases and rollback candidates |
 | 3 | [#82 – Clean Up Test Infrastructure Warnings and Logging](https://github.com/christian-hofmeister/candle-forge/issues/82) | Improve test isolation, Data Protection settings and diagnostic signal before larger API/worker work |
 
-Issue #63 is prepared in the
+Issue #63 steps 1–4 are implemented. The remaining step is the systemd cutover
+and staging/production rollout. See the
 [implementation plan](architecture/market-data-series-management-plan.md) and
 [proposed ADR010](decisions/ADR010-hybrid-persistence-and-centralized-maintenance.md).
 Its first rollout should validate at least two series on staging and adopt existing
